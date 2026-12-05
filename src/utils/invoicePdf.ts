@@ -12,6 +12,7 @@ import {
 } from './pdfTemplates/generateStandardDocumentPdf';
 import { useBusinessStore } from '../stores/data/BusinessStore';
 import { effectiveInvoiceStatus } from './invoiceLifecycle';
+import { resolveBusinessBankingDetailsText } from './businessBankingDetails';
 
 const INVOICE_STATUS_COLORS: Record<string, [number, number, number]> = {
   draft: [100, 100, 100],
@@ -56,6 +57,7 @@ async function buildInvoicePdfInput(
     invoice.subtotal,
     invoice.tax_rate
   );
+  const bankingDetails = await resolveBusinessBankingDetailsText(business);
 
   const notesParts: string[] = [];
   if (isCn && creditedInvoiceNumber) {
@@ -96,7 +98,14 @@ async function buildInvoicePdfInput(
       unitPrice: Number(item.unit_price),
       total: Number(item.total),
     })),
-    totals: { subtotal, vatRate, vatAmount, total, currency: invoice.currency || 'ZAR', bankingDetails: business?.banking_details },
+    totals: {
+      subtotal,
+      vatRate,
+      vatAmount,
+      total,
+      currency: invoice.currency || 'ZAR',
+      bankingDetails: business?.banking_details || bankingDetails,
+    },
     notes: notesParts.join('\n\n') || undefined,
     filename: invoicePdfFilename(invoice),
     templateOverride: 'classic',

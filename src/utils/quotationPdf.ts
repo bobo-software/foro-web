@@ -8,6 +8,7 @@ import {
   type StandardDocumentInput,
 } from './pdfTemplates/generateStandardDocumentPdf';
 import { useBusinessStore } from '../stores/data/BusinessStore';
+import { resolveBusinessBankingDetailsText } from './businessBankingDetails';
 
 const QUOTATION_STATUS_COLORS: Record<string, [number, number, number]> = {
   draft: [100, 100, 100],
@@ -35,7 +36,8 @@ export async function generateQuotationPdf(
   lineItems: QuotationLine[] = [],
   business?: Business | null,
 ): Promise<void> {
-  await generateStandardDocumentPdf(quotationPdfInput(quotation, lineItems, business), business);
+  const bankingDetails = await resolveBusinessBankingDetailsText(business);
+  await generateStandardDocumentPdf(quotationPdfInput(quotation, lineItems, business, bankingDetails), business);
 }
 
 /** The quotation PDF as a Blob (for emailing) — a draft is rendered as sent, which sending makes it. */
@@ -45,13 +47,18 @@ export async function generateQuotationPdfBlob(
   business?: Business | null,
 ): Promise<Blob> {
   const status = quotation.status === 'draft' ? 'sent' : quotation.status;
-  return generateStandardDocumentPdfBlob(quotationPdfInput({ ...quotation, status }, lineItems, business), business);
+  const bankingDetails = await resolveBusinessBankingDetailsText(business);
+  return generateStandardDocumentPdfBlob(
+    quotationPdfInput({ ...quotation, status }, lineItems, business, bankingDetails),
+    business,
+  );
 }
 
 function quotationPdfInput(
   quotation: Quotation,
   lineItems: QuotationLine[],
   business?: Business | null,
+  bankingDetails?: string,
 ): StandardDocumentInput {
   const { subtotal, vatRate, vatAmount, total } = computePdfTotals(
     lineItems,
@@ -95,7 +102,14 @@ function quotationPdfInput(
       total: Number(item.total),
       unitType: item.unit_type ?? 'qty',
     })),
-    totals: { subtotal, vatRate, vatAmount, total, currency: curr, bankingDetails: business?.banking_details },
+    totals: {
+      subtotal,
+      vatRate,
+      vatAmount,
+      total,
+      currency: curr,
+      bankingDetails: business?.banking_details || bankingDetails,
+    },
     notes: quotation.notes || undefined,
     filename: quotationPdfFilename(quotation),
   };
