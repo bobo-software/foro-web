@@ -99,6 +99,7 @@ const BankingSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then(
 const DocumentSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.DocumentSettingsTab })));
 const PreferencesSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.PreferencesSettingsTab })));
 const TeamSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.TeamSettingsTab })));
+const ConnectionsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.ConnectionsSettingsTab })));
 const BillingPage = lazy(() => import('@/pages/admin/billing/BillingPage').then((m) => ({ default: m.BillingPage })));
 const PaymentSuccess = lazy(() => import('@pages/payment/PaymentSuccess').then((m) => ({ default: m.PaymentSuccess })));
 const PaymentCancel = lazy(() => import('@pages/payment/PaymentCancel').then((m) => ({ default: m.PaymentCancel })));
@@ -322,6 +323,7 @@ function App() {
                 <Route path="documents" element={<DocumentSettingsTab />} />
                 <Route path="preferences" element={<PreferencesSettingsTab />} />
                 <Route path="team" element={<TeamSettingsTab />} />
+                <Route path="connections" element={<ConnectionsSettingsTab />} />
               </Route>
             </Route>
 
