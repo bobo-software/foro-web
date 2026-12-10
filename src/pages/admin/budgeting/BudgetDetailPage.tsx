@@ -5,6 +5,7 @@ import { LuArrowLeft, LuDownload, LuExternalLink, LuTrash2 } from 'react-icons/l
 import AppPageHeader from '@/components/elements/AppPageHeader';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
+import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { formatCurrency } from '@/utils/currency';
 import { exportBudgetVarianceCsv } from '@/utils/budgetCsv';
@@ -23,6 +24,7 @@ export function BudgetDetailPage() {
   const budgetId = Number(id);
   const navigate = useNavigate();
   const currentBudget = useBudgetStore((s) => s.currentBudget);
+  const currentBalances = useBudgetStore((s) => s.currentBalances);
   const variance = useBudgetStore((s) => s.variance);
   const projectRollup = useBudgetStore((s) => s.projectRollup);
   const loading = useBudgetStore((s) => s.loading);
@@ -75,10 +77,12 @@ export function BudgetDetailPage() {
 
   const sortedLines = useMemo(() => {
     if (!variance) return [];
-    return [...variance.lines].sort((a, b) => {
-      if (a.kind !== b.kind) return a.kind === 'income' ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+    return variance.lines
+      .filter((line) => line.hasBudget || line.actual !== 0)
+      .sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'income' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
   }, [variance]);
 
   async function handleDelete() {
@@ -212,6 +216,7 @@ export function BudgetDetailPage() {
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
             isMonthlyBudget={isMonthlyBudget}
+            balances={currentBalances}
           />
         ) : (
           <>
@@ -290,6 +295,10 @@ export function BudgetDetailPage() {
       ) : (
         <div className="text-sm text-slate-500 dark:text-slate-400">Variance unavailable.</div>
       )}
+
+      {view === 'yearly' ? (
+        <BudgetBalancesCard balances={currentBalances} currency={currency} />
+      ) : null}
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Project budgets</h2>

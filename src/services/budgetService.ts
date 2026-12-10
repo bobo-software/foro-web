@@ -8,8 +8,10 @@ import type {
   BudgetMonthlyVariance,
   BudgetProjectRollup,
   BudgetVariance,
+  BudgetBalance,
   CreateBudgetCategoryInput,
   CreateBudgetInput,
+  SaveBudgetBalanceInput,
   SaveBudgetLineInput,
   UpdateBudgetInput,
 } from '@/types/budget';
@@ -49,6 +51,11 @@ class BudgetService {
 
   async saveLines(id: number, lines: SaveBudgetLineInput[]): Promise<BudgetLine[]> {
     const response = await foroApiClient.put<BudgetLine[]>(`${BASE}/${id}/lines`, { lines });
+    return response.data;
+  }
+
+  async saveBalances(id: number, balances: SaveBudgetBalanceInput[]): Promise<BudgetBalance[]> {
+    const response = await foroApiClient.put<BudgetBalance[]>(`${BASE}/${id}/balances`, { balances });
     return response.data;
   }
 

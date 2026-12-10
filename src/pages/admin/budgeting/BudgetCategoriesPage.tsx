@@ -4,7 +4,7 @@ import { LuPlus } from 'react-icons/lu';
 import { AppDataTable } from '@/components/elements/AppDataTable';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-import type { BudgetCategory, BudgetCategoryKind, BudgetCategorySource } from '@/types/budget';
+import type { BudgetCategory, BudgetCategorySection, BudgetCategorySource } from '@/types/budget';
 import { categorySourceLabel } from '@/utils/budget';
 
 const EXPENSE_CATEGORY_OPTIONS = ['fuel', 'travel', 'office', 'meals', 'utilities', 'other'] as const;
@@ -28,7 +28,7 @@ export function BudgetCategoriesPage() {
   const deactivateCategory = useBudgetStore((s) => s.deactivateCategory);
 
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<BudgetCategoryKind>('expense');
+  const [section, setSection] = useState<BudgetCategorySection>('expense');
   const [source, setSource] = useState<BudgetCategorySource>('manual');
   const [sourceKey, setSourceKey] = useState<string>('fuel');
   const [sortOrder, setSortOrder] = useState('200');
@@ -51,14 +51,15 @@ export function BudgetCategoriesPage() {
     try {
       await createCategory({
         name: name.trim(),
-        kind,
+        kind: section === 'income' ? 'income' : 'expense',
+        section,
         source,
         sourceKey: source === 'expense_category' ? sourceKey : '',
         sortOrder: Number(sortOrder) || 0,
       });
       toast.success('Category added');
       setName('');
-      setKind('expense');
+      setSection('expense');
       setSource('manual');
       setSourceKey('fuel');
       setSortOrder('200');
@@ -101,14 +102,24 @@ export function BudgetCategoriesPage() {
           />
         </label>
         <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-          Kind
+          Section
           <select
-            value={kind}
-            onChange={(event) => setKind(event.target.value as BudgetCategoryKind)}
+            value={section}
+            onChange={(event) => {
+              const next = event.target.value as BudgetCategorySection;
+              setSection(next);
+              if (next === 'income' && source !== 'sales' && source !== 'manual') {
+                setSource('manual');
+              }
+              if (next !== 'income' && source === 'sales') {
+                setSource('manual');
+              }
+            }}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
           >
-            <option value="expense">Expense</option>
             <option value="income">Income</option>
+            <option value="expense">Expense</option>
+            <option value="other_spend">Other spends</option>
           </select>
         </label>
         <label className="text-xs font-medium text-slate-700 dark:text-slate-300 lg:col-span-2">
@@ -118,7 +129,12 @@ export function BudgetCategoriesPage() {
             onChange={(event) => setSource(event.target.value as BudgetCategorySource)}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
           >
-            {SOURCE_OPTIONS.map((option) => (
+            {(section === 'income'
+              ? SOURCE_OPTIONS.filter(
+                  (option) => option.value === 'sales' || option.value === 'manual',
+                )
+              : SOURCE_OPTIONS.filter((option) => option.value !== 'sales')
+            ).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -178,9 +194,14 @@ export function BudgetCategoriesPage() {
             ),
           },
           {
-            id: 'kind',
-            header: 'Kind',
-            render: (category) => (category.kind === 'income' ? 'Income' : 'Expense'),
+            id: 'section',
+            header: 'Section',
+            render: (category) =>
+              category.section === 'income'
+                ? 'Income'
+                : category.section === 'other_spend'
+                  ? 'Other spends'
+                  : 'Expense',
           },
           {
             id: 'source',

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LuArrowLeft, LuCalculator } from 'react-icons/lu';
+import { LuArrowLeft, LuCalculator, LuPlus } from 'react-icons/lu';
 import AppPageHeader from '@/components/elements/AppPageHeader';
 import { BudgetMonthGrid, type BudgetGridValues } from '@/components/elements/BudgetMonthGrid';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
@@ -48,6 +48,7 @@ export function BudgetFormPage() {
   const currentBudget = useBudgetStore((s) => s.currentBudget);
   const currentCategories = useBudgetStore((s) => s.currentCategories);
   const currentLines = useBudgetStore((s) => s.currentLines);
+  const currentBalances = useBudgetStore((s) => s.currentBalances);
   const saving = useBudgetStore((s) => s.saving);
   const loading = useBudgetStore((s) => s.loading);
   const fetchConfig = useBudgetStore((s) => s.fetchConfig);
@@ -56,9 +57,11 @@ export function BudgetFormPage() {
   const createBudget = useBudgetStore((s) => s.createBudget);
   const updateBudget = useBudgetStore((s) => s.updateBudget);
   const saveLines = useBudgetStore((s) => s.saveLines);
+  const saveBalances = useBudgetStore((s) => s.saveBalances);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [values, setValues] = useState<BudgetGridValues>({});
+  const [balances, setBalances] = useState<Array<{ name: string; balance: string }>>([]);
   const [ready, setReady] = useState(false);
 
   const displayCategories = useMemo(() => {
@@ -88,6 +91,7 @@ export function BudgetFormPage() {
   useEffect(() => {
     setReady(false);
     setValues({});
+    setBalances([]);
   }, [budgetId]);
 
   // Default the create form to the current financial year once config lands.
@@ -127,8 +131,14 @@ export function BudgetFormPage() {
       nextValues[categoryId][line.periodMonth] = String(Number(line.amount));
     }
     setValues(nextValues);
+    setBalances(
+      currentBalances.map((balance) => ({
+        name: balance.name,
+        balance: String(Number(balance.balance)),
+      })),
+    );
     setReady(true);
-  }, [isEdit, currentBudget, currentLines, budgetId, ready, config]);
+  }, [isEdit, currentBudget, currentLines, currentBalances, budgetId, ready, config]);
 
   function selectFinancialYear(code: string) {
     const year = config?.financialYears.find((item) => item.code === code);
@@ -228,6 +238,14 @@ export function BudgetFormPage() {
       }
       if (savedId == null) throw new Error('Budget was not saved');
       await saveLines(savedId, lines);
+      const balanceRows = balances
+        .map((balance, index) => ({
+          name: balance.name.trim(),
+          balance: Number(balance.balance || 0),
+          sortOrder: index,
+        }))
+        .filter((balance) => balance.name !== '' && Number.isFinite(balance.balance));
+      await saveBalances(savedId, balanceRows);
       toast.success(isEdit ? 'Budget updated' : 'Budget created');
       navigate(`/app/budgeting/budgets/${savedId}`);
     } catch (err) {
@@ -386,6 +404,83 @@ export function BudgetFormPage() {
               disabled={saving}
             />
           </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                Debt balances
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Snapshot of outstanding balances (for example, the sheet&apos;s Dept Balance
+                section). These are shown alongside the budget but are not counted as monthly
+                income or expenses.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBalances((current) => [...current, { name: '', balance: '' }])}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <LuPlus className="h-3.5 w-3.5" /> Add balance
+            </button>
+          </div>
+
+          {balances.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              No debt balances added.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {balances.map((balance, index) => (
+                <div
+                  key={index}
+                  className="grid gap-2 sm:grid-cols-[1fr_150px_auto]"
+                >
+                  <input
+                    type="text"
+                    value={balance.name}
+                    onChange={(event) =>
+                      setBalances((current) =>
+                        current.map((row, rowIndex) =>
+                          rowIndex === index ? { ...row, name: event.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="e.g. Mr Price"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={balance.balance}
+                    onChange={(event) =>
+                      setBalances((current) =>
+                        current.map((row, rowIndex) =>
+                          rowIndex === index ? { ...row, balance: event.target.value } : row,
+                        ),
+                      )
+                    }
+                    placeholder="0.00"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums dark:border-slate-600 dark:bg-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBalances((current) => current.filter((_, rowIndex) => rowIndex !== index))
+                    }
+                    disabled={saving}
+                    className="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">

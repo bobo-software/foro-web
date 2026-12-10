@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
+import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
 import { formatCurrency } from '@/utils/currency';
 import {
   formatPercent,
@@ -10,7 +11,7 @@ import {
   projectionCutoff,
   varianceTone,
 } from '@/utils/budget';
-import type { BudgetVariance } from '@/types/budget';
+import type { BudgetBalance, BudgetVariance } from '@/types/budget';
 
 interface BudgetMonthlyViewProps {
   variance: BudgetVariance;
@@ -18,6 +19,7 @@ interface BudgetMonthlyViewProps {
   selectedMonth: string;
   onMonthChange: (month: string) => void;
   isMonthlyBudget: boolean;
+  balances: BudgetBalance[];
 }
 
 export function BudgetMonthlyView({
@@ -26,6 +28,7 @@ export function BudgetMonthlyView({
   selectedMonth,
   onMonthChange,
   isMonthlyBudget,
+  balances,
 }: BudgetMonthlyViewProps) {
   const month = variance.months.includes(selectedMonth)
     ? selectedMonth
@@ -37,13 +40,39 @@ export function BudgetMonthlyView({
     return projectBudgetVariance(variance.lines, projectionCutoff(variance.months));
   }, [variance.lines, variance.months]);
 
-  const sortedLines = useMemo(
+  const visibleLines = useMemo(
     () =>
-      [...variance.lines].sort((a, b) => {
-        if (a.kind !== b.kind) return a.kind === 'income' ? -1 : 1;
-        return a.name.localeCompare(b.name);
-      }),
-    [variance.lines],
+      variance.lines.filter(
+        (line) =>
+          line.hasBudget ||
+          (line.budgetByMonth[month] ?? 0) !== 0 ||
+          (line.actualByMonth[month] ?? 0) !== 0,
+      ),
+    [variance.lines, month],
+  );
+
+  const sectionOf = (line: (typeof visibleLines)[number]) =>
+    line.section ?? (line.kind === 'income' ? 'income' : 'expense');
+
+  const sections = useMemo(
+    () => [
+      {
+        key: 'income' as const,
+        label: 'Income',
+        rows: visibleLines.filter((line) => sectionOf(line) === 'income'),
+      },
+      {
+        key: 'expense' as const,
+        label: 'Expenses',
+        rows: visibleLines.filter((line) => sectionOf(line) === 'expense'),
+      },
+      {
+        key: 'other_spend' as const,
+        label: 'Other spends',
+        rows: visibleLines.filter((line) => sectionOf(line) === 'other_spend'),
+      },
+    ],
+    [visibleLines],
   );
 
   return (
@@ -130,47 +159,98 @@ export function BudgetMonthlyView({
             </tr>
           </thead>
           <tbody>
-            {sortedLines.map((line) => {
-              const budget = line.budgetByMonth[month] ?? 0;
-              const actual = line.actualByMonth[month] ?? 0;
-              const variance = actual - budget;
-              const variancePct = budget === 0 ? null : variance / budget;
-              const favourable = line.kind === 'income' ? actual >= budget : actual <= budget;
+            {sections.map((section) => {
+              if (section.rows.length === 0) return null;
+              const groupBudget = section.rows.reduce(
+                (total, line) => total + (line.budgetByMonth[month] ?? 0),
+                0,
+              );
+              const groupActual = section.rows.reduce(
+                (total, line) => total + (line.actualByMonth[month] ?? 0),
+                0,
+              );
+              const groupVariance = groupActual - groupBudget;
+              const groupFavourable =
+                section.key === 'income' ? groupActual >= groupBudget : groupActual <= groupBudget;
               return (
-                <tr key={line.id} className="border-t border-slate-100 dark:border-slate-700/60">
-                  <td className="px-3 py-1.5">
-                    <div className="font-medium text-slate-800 dark:text-slate-100">{line.name}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {line.kind === 'income' ? 'Income' : 'Expense'}
-                    </div>
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                    {formatCurrency(budget, currency)}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
-                    {formatCurrency(actual, currency)}
-                  </td>
-                  <td className={`px-3 py-1.5 text-right tabular-nums ${varianceTone(favourable, variance)}`}>
-                    {variance >= 0 ? '+' : ''}
-                    {formatCurrency(variance, currency)}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
-                    {formatPercent(variancePct, 1)}
-                  </td>
-                  <td className="px-3 py-1.5 text-right">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        variance === 0
-                          ? 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                          : favourable
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
-                      }`}
+                <Fragment key={section.key}>
+                  <tr className="bg-slate-100/70 dark:bg-slate-800/40">
+                    <td
+                      colSpan={6}
+                      className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
                     >
-                      {variance === 0 ? 'On plan' : favourable ? 'Favourable' : 'Off plan'}
-                    </span>
-                  </td>
-                </tr>
+                      {section.label}
+                    </td>
+                  </tr>
+                  {section.rows.map((line) => {
+                    const budget = line.budgetByMonth[month] ?? 0;
+                    const actual = line.actualByMonth[month] ?? 0;
+                    const variance = actual - budget;
+                    const variancePct = budget === 0 ? null : variance / budget;
+                    const favourable = line.kind === 'income' ? actual >= budget : actual <= budget;
+                    return (
+                      <tr key={line.id} className="border-t border-slate-100 dark:border-slate-700/60">
+                        <td className="px-3 py-1.5">
+                          <div className="font-medium text-slate-800 dark:text-slate-100">
+                            {line.name}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {line.section === 'other_spend'
+                              ? 'Other spend'
+                              : line.kind === 'income'
+                                ? 'Income'
+                                : 'Expense'}
+                          </div>
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                          {formatCurrency(budget, currency)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
+                          {formatCurrency(actual, currency)}
+                        </td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${varianceTone(favourable, variance)}`}>
+                          {variance >= 0 ? '+' : ''}
+                          {formatCurrency(variance, currency)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
+                          {formatPercent(variancePct, 1)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              variance === 0
+                                ? 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                : favourable
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                  : 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                            }`}
+                          >
+                            {variance === 0 ? 'On plan' : favourable ? 'Favourable' : 'Off plan'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="border-t border-slate-200 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800/30">
+                    <td className="px-3 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      Subtotal {section.label}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-slate-600 dark:text-slate-300">
+                      {formatCurrency(groupBudget, currency)}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-slate-700 dark:text-slate-200">
+                      {formatCurrency(groupActual, currency)}
+                    </td>
+                    <td className={`px-3 py-1.5 text-right font-medium tabular-nums ${varianceTone(groupFavourable, groupVariance)}`}>
+                      {groupVariance >= 0 ? '+' : ''}
+                      {formatCurrency(groupVariance, currency)}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
+                      {groupBudget === 0 ? '—' : formatPercent(groupVariance / groupBudget, 1)}
+                    </td>
+                    <td />
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -186,6 +266,8 @@ export function BudgetMonthlyView({
         </p>
         <BudgetMonthlySpendBars variance={variance} currency={currency} />
       </div>
+
+      <BudgetBalancesCard balances={balances} currency={currency} />
     </div>
   );
 }

@@ -10,8 +10,10 @@ import type {
   BudgetMonthlyVariance,
   BudgetProjectRollup,
   BudgetVariance,
+  BudgetBalance,
   CreateBudgetCategoryInput,
   CreateBudgetInput,
+  SaveBudgetBalanceInput,
   SaveBudgetLineInput,
   UpdateBudgetInput,
 } from '@/types/budget';
@@ -33,6 +35,7 @@ interface BudgetState {
   currentBudget: Budget | null;
   currentCategories: BudgetCategory[];
   currentLines: BudgetLine[];
+  currentBalances: BudgetBalance[];
   variance: BudgetVariance | null;
   monthlyVariance: BudgetMonthlyVariance | null;
   projectRollup: BudgetProjectRollup[];
@@ -50,6 +53,7 @@ interface BudgetState {
   updateBudget: (id: number, input: UpdateBudgetInput) => Promise<Budget>;
   deleteBudget: (id: number) => Promise<void>;
   saveLines: (id: number, lines: SaveBudgetLineInput[]) => Promise<BudgetLine[]>;
+  saveBalances: (id: number, balances: SaveBudgetBalanceInput[]) => Promise<BudgetBalance[]>;
   createCategory: (input: Omit<CreateBudgetCategoryInput, 'businessId'>) => Promise<BudgetCategory>;
   updateCategory: (id: number, input: Partial<CreateBudgetCategoryInput>) => Promise<BudgetCategory>;
   deactivateCategory: (id: number) => Promise<void>;
@@ -63,6 +67,7 @@ export const useBudgetStore = create<BudgetState>((set) => ({
   currentBudget: null,
   currentCategories: [],
   currentLines: [],
+  currentBalances: [],
   variance: null,
   monthlyVariance: null,
   projectRollup: [],
@@ -111,6 +116,7 @@ export const useBudgetStore = create<BudgetState>((set) => ({
         currentBudget: full.budget,
         currentCategories: full.categories,
         currentLines: full.lines,
+        currentBalances: full.balances ?? [],
         loading: false,
       });
       return full;
@@ -201,6 +207,18 @@ export const useBudgetStore = create<BudgetState>((set) => ({
       return saved;
     } catch (err) {
       set({ error: errorMessage(err, 'Failed to save budget lines'), saving: false });
+      throw err;
+    }
+  },
+
+  async saveBalances(id, balances) {
+    set({ saving: true, error: null });
+    try {
+      const saved = await budgetService.saveBalances(id, balances);
+      set({ currentBalances: saved, saving: false });
+      return saved;
+    } catch (err) {
+      set({ error: errorMessage(err, 'Failed to save budget balances'), saving: false });
       throw err;
     }
   },

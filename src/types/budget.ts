@@ -1,6 +1,7 @@
 export type BudgetStatus = 'draft' | 'active' | 'closed' | 'archived';
 export type BudgetBasis = 'accrual' | 'cash';
 export type BudgetCategoryKind = 'income' | 'expense';
+export type BudgetCategorySection = 'income' | 'expense' | 'other_spend';
 export type BudgetCategorySource =
   | 'sales'
   | 'bills'
@@ -30,6 +31,7 @@ export interface BudgetCategory {
   businessId: number;
   name: string;
   kind: BudgetCategoryKind;
+  section: BudgetCategorySection;
   source: BudgetCategorySource;
   sourceKey: string;
   sortOrder: number;
@@ -53,6 +55,18 @@ export interface BudgetFull {
   budget: Budget;
   categories: BudgetCategory[];
   lines: BudgetLine[];
+  balances: BudgetBalance[];
+}
+
+export interface BudgetBalance {
+  id: number;
+  budgetId: number;
+  name: string;
+  balance: string;
+  sortOrder: number;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface BudgetFinancialYear {
@@ -84,8 +98,10 @@ export interface BudgetVarianceLine extends VarianceTotals {
   categoryId: number;
   name: string;
   kind: BudgetCategoryKind;
+  section: BudgetCategorySection;
   source: BudgetCategorySource;
   sourceKey: string;
+  hasBudget: boolean;
   budgetByMonth: Record<string, number>;
   actualByMonth: Record<string, number>;
 }
@@ -141,6 +157,13 @@ export interface SaveBudgetLineInput {
   notes?: string | null;
 }
 
+export interface SaveBudgetBalanceInput {
+  name: string;
+  balance: number | string;
+  sortOrder?: number;
+  notes?: string | null;
+}
+
 export interface CreateBudgetInput {
   businessId: number;
   name: string;
@@ -166,6 +189,7 @@ export interface CreateBudgetCategoryInput {
   businessId: number;
   name: string;
   kind: BudgetCategoryKind;
+  section?: BudgetCategorySection;
   source: BudgetCategorySource;
   sourceKey?: string;
   sortOrder?: number;
