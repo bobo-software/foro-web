@@ -371,7 +371,7 @@ export function BudgetDetailPage() {
         <div className="text-sm text-slate-500 dark:text-slate-400">Variance unavailable.</div>
       )}
 
-      {view === 'yearly' ? (
+      {effectiveView === 'yearly' ? (
         <BudgetBalancesCard balances={currentBalances} currency={currency} />
       ) : null}
 
