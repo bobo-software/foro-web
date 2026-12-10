@@ -6,7 +6,7 @@ import { AppDataTable } from '@/components/elements/AppDataTable';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import type { Budget } from '@/types/budget';
-import { BUDGET_STATUS_LABELS, statusBadgeClass } from '@/utils/budget';
+import { BUDGET_STATUS_LABELS, budgetPeriodType, statusBadgeClass } from '@/utils/budget';
 
 function formatDate(value: string): string {
   const date = new Date(`${value}T00:00:00`);
@@ -60,8 +60,15 @@ export function BudgetsPage() {
                 >
                   {budget.name}
                 </Link>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {formatDate(budget.periodStart)} – {formatDate(budget.periodEnd)}
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {formatDate(budget.periodStart)} – {formatDate(budget.periodEnd)}
+                  </span>
+                  <span className="inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                    {budgetPeriodType(budget.periodStart, budget.periodEnd) === 'monthly'
+                      ? 'Monthly'
+                      : 'Yearly'}
+                  </span>
                 </div>
               </div>
             ),

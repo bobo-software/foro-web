@@ -7,11 +7,20 @@ import { BudgetMonthGrid, type BudgetGridValues } from '@/components/elements/Bu
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import type { BudgetStatus } from '@/types/budget';
-import { BUDGET_STATUS_LABELS, monthsBetween } from '@/utils/budget';
+import type { BudgetPeriodType } from '@/utils/budget';
+import {
+  BUDGET_STATUS_LABELS,
+  budgetPeriodType,
+  currentMonthIso,
+  monthRange,
+  monthsBetween,
+} from '@/utils/budget';
 
 interface FormState {
   name: string;
+  budgetType: BudgetPeriodType;
   financialYearCode: string;
+  month: string;
   periodStart: string;
   periodEnd: string;
   status: BudgetStatus;
@@ -19,7 +28,9 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   name: '',
+  budgetType: 'yearly',
   financialYearCode: '',
+  month: currentMonthIso(),
   periodStart: '',
   periodEnd: '',
   status: 'draft',
@@ -95,10 +106,16 @@ export function BudgetFormPage() {
 
   // Populate the edit form from the loaded budget and lines.
   useEffect(() => {
-    if (!isEdit || !currentBudget || currentBudget.id !== budgetId || ready) return;
+    if (!isEdit || !currentBudget || currentBudget.id !== budgetId || ready || !config) return;
+    const matchingYear = config.financialYears.find(
+      (year) =>
+        year.startsOn === currentBudget.periodStart && year.endsOn === currentBudget.periodEnd,
+    );
     setForm({
       name: currentBudget.name,
-      financialYearCode: '',
+      budgetType: budgetPeriodType(currentBudget.periodStart, currentBudget.periodEnd),
+      financialYearCode: matchingYear?.code ?? '',
+      month: currentBudget.periodStart.slice(0, 7),
       periodStart: currentBudget.periodStart,
       periodEnd: currentBudget.periodEnd,
       status: currentBudget.status,
@@ -111,18 +128,47 @@ export function BudgetFormPage() {
     }
     setValues(nextValues);
     setReady(true);
-  }, [isEdit, currentBudget, currentLines, budgetId, ready]);
+  }, [isEdit, currentBudget, currentLines, budgetId, ready, config]);
 
   function selectFinancialYear(code: string) {
     const year = config?.financialYears.find((item) => item.code === code);
     if (!year) return;
     setForm((current) => ({
       ...current,
+      budgetType: 'yearly',
       financialYearCode: code,
       periodStart: year.startsOn,
       periodEnd: year.endsOn,
     }));
     setValues({});
+  }
+
+  function selectMonth(month: string) {
+    if (!month) return;
+    const range = monthRange(month);
+    setForm((current) => ({
+      ...current,
+      budgetType: 'monthly',
+      month,
+      periodStart: range.start,
+      periodEnd: range.end,
+    }));
+    setValues({});
+  }
+
+  function changeBudgetType(type: BudgetPeriodType) {
+    if (type === form.budgetType) return;
+    if (type === 'monthly') {
+      selectMonth(form.month || currentMonthIso());
+      return;
+    }
+    const year = config?.financialYears.find((item) => item.code === form.financialYearCode)
+      ?? config?.financialYears[0];
+    if (year) {
+      selectFinancialYear(year.code);
+    } else {
+      setForm((current) => ({ ...current, budgetType: 'yearly' }));
+    }
   }
 
   function changeValue(categoryId: number, month: string, value: string) {
@@ -202,7 +248,13 @@ export function BudgetFormPage() {
   return (
     <div className="space-y-3">
       <AppPageHeader
-        title={isEdit ? 'Edit budget' : 'New budget'}
+        title={
+          isEdit
+            ? 'Edit budget'
+            : form.budgetType === 'monthly'
+              ? 'New monthly budget'
+              : 'New yearly budget'
+        }
         subtitle={currentBusiness?.name}
         icon={<LuCalculator className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />}
         showBackButton
@@ -210,14 +262,18 @@ export function BudgetFormPage() {
       />
 
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+        <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-2 lg:grid-cols-6">
+          <label className="text-xs font-medium text-slate-700 dark:text-slate-300 lg:col-span-2">
             Name
             <input
               type="text"
               value={form.name}
               onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-              placeholder="e.g. 2026/27 operating budget"
+              placeholder={
+                form.budgetType === 'monthly'
+                  ? 'e.g. February 2027 household budget'
+                  : 'e.g. 2026/27 operating budget'
+              }
               maxLength={255}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
               autoFocus
@@ -225,26 +281,48 @@ export function BudgetFormPage() {
           </label>
 
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Financial year
+            Budget type
             <select
-              value={form.financialYearCode}
-              onChange={(event) => selectFinancialYear(event.target.value)}
-              disabled={isEdit}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900"
+              value={form.budgetType}
+              onChange={(event) => changeBudgetType(event.target.value as BudgetPeriodType)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
             >
-              {isEdit ? (
-                <option value="">
-                  {form.periodStart} – {form.periodEnd}
-                </option>
-              ) : (
-                (config?.financialYears ?? []).map((year) => (
+              <option value="yearly">Yearly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </label>
+
+          {form.budgetType === 'monthly' ? (
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              Month
+              <input
+                type="month"
+                value={form.month}
+                onChange={(event) => selectMonth(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+              />
+            </label>
+          ) : (
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              Financial year
+              <select
+                value={form.financialYearCode}
+                onChange={(event) => selectFinancialYear(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+              >
+                {form.financialYearCode === '' ? (
+                  <option value="">
+                    {form.periodStart} – {form.periodEnd}
+                  </option>
+                ) : null}
+                {(config?.financialYears ?? []).map((year) => (
                   <option key={year.code} value={year.code}>
                     {year.startsOn} – {year.endsOn}
                   </option>
-                ))
-              )}
-            </select>
-          </label>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
             Status

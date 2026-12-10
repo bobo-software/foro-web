@@ -4,7 +4,7 @@ import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { formatCurrency } from '@/utils/currency';
-import { formatPercent, statusBadgeClass, BUDGET_STATUS_LABELS } from '@/utils/budget';
+import { formatPercent, budgetPeriodType, statusBadgeClass, BUDGET_STATUS_LABELS } from '@/utils/budget';
 import type { VarianceTotals } from '@/types/budget';
 
 function SummaryCard({
@@ -84,7 +84,11 @@ export function BudgetOverviewPage() {
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {latestBudget
-              ? `${latestBudget.periodStart} – ${latestBudget.periodEnd} · year to date`
+              ? `${latestBudget.periodStart} – ${latestBudget.periodEnd} · ${
+                  budgetPeriodType(latestBudget.periodStart, latestBudget.periodEnd) === 'monthly'
+                    ? 'monthly budget'
+                    : 'yearly budget'
+                } · year to date`
               : 'Plan income and costs, then compare against the documents Foro already holds.'}
           </p>
         </div>
