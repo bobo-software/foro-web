@@ -302,31 +302,31 @@ export function BudgetMonthlyView({
               );
             })}
             {showAddRow ? (
-              <tr className="border-t-2 border-slate-200 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800/30">
-                <td className="px-3 py-2">
-                  <div className="flex flex-col gap-1">
+              <tr className="border-t border-slate-100 bg-slate-50/60 dark:border-slate-700/60 dark:bg-slate-800/30">
+                <td className="px-3 py-1.5">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="text"
                       value={newName}
                       onChange={(event) => setNewName(event.target.value)}
-                      placeholder="Add item name"
+                      placeholder="Item name"
                       maxLength={150}
                       autoFocus
-                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
+                      className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
                     />
                     <select
                       value={newSection}
                       onChange={(event) =>
                         setNewSection(event.target.value as 'income' | 'expense')
                       }
-                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+                      className="shrink-0 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
                     >
                       <option value="expense">Expense</option>
                       <option value="income">Income</option>
                     </select>
                   </div>
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-1.5 text-right">
                   <input
                     type="number"
                     min="0"
@@ -337,10 +337,10 @@ export function BudgetMonthlyView({
                     className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums dark:border-slate-600 dark:bg-slate-900"
                   />
                 </td>
-                <td colSpan={3} className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <td colSpan={3} className="px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   New item for {monthLabel(month)}.
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-1.5 text-right">
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
