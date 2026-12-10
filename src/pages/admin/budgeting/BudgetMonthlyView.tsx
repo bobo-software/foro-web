@@ -16,7 +16,6 @@ interface BudgetMonthlyViewProps {
   variance: BudgetVariance;
   currency: string;
   selectedMonth: string;
-  onMonthChange: (month: string) => void;
   balances: BudgetBalance[];
   onUpdateAmount: (line: BudgetVarianceLine, value: string) => Promise<void>;
   onAddItem: (input: {
@@ -30,7 +29,6 @@ export function BudgetMonthlyView({
   variance,
   currency,
   selectedMonth,
-  onMonthChange,
   balances,
   onUpdateAmount,
   onAddItem,
@@ -77,6 +75,7 @@ export function BudgetMonthlyView({
   const [newSection, setNewSection] = useState<'income' | 'expense'>('expense');
   const [newAmount, setNewAmount] = useState('');
   const [adding, setAdding] = useState(false);
+  const [showAddRow, setShowAddRow] = useState(false);
 
   function editKey(line: BudgetVarianceLine) {
     return `${line.id}:${month}`;
@@ -141,6 +140,7 @@ export function BudgetMonthlyView({
       setNewName('');
       setNewSection('expense');
       setNewAmount('');
+      setShowAddRow(false);
     } catch {
       // Keep the draft values.
     } finally {
@@ -148,31 +148,15 @@ export function BudgetMonthlyView({
     }
   }
 
+  function cancelAdd() {
+    setNewName('');
+    setNewSection('expense');
+    setNewAmount('');
+    setShowAddRow(false);
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
-        <span className="text-slate-500 dark:text-slate-400">
-          Monthly budget · click an amount to edit
-        </span>
-        <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-          Month
-          <select
-            value={month}
-            onChange={(event) => {
-              setEditingKey(null);
-              onMonthChange(event.target.value);
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-900"
-          >
-            {variance.months.map((item) => (
-              <option key={item} value={item}>
-                {monthLabel(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <BudgetTotalsCard title="Income" totals={totals.income} currency={currency} subtitle={monthLabel(month)} />
         <BudgetTotalsCard title="Expenses" totals={totals.expense} currency={currency} subtitle={monthLabel(month)} />
@@ -317,56 +301,78 @@ export function BudgetMonthlyView({
                 </Fragment>
               );
             })}
-            <tr className="border-t-2 border-slate-200 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800/30">
-              <td className="px-3 py-2">
-                <div className="flex flex-col gap-1">
+            {showAddRow ? (
+              <tr className="border-t-2 border-slate-200 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800/30">
+                <td className="px-3 py-2">
+                  <div className="flex flex-col gap-1">
+                    <input
+                      type="text"
+                      value={newName}
+                      onChange={(event) => setNewName(event.target.value)}
+                      placeholder="Add item name"
+                      maxLength={150}
+                      autoFocus
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
+                    />
+                    <select
+                      value={newSection}
+                      onChange={(event) =>
+                        setNewSection(event.target.value as 'income' | 'expense')
+                      }
+                      className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+                    >
+                      <option value="expense">Expense</option>
+                      <option value="income">Income</option>
+                    </select>
+                  </div>
+                </td>
+                <td className="px-3 py-2 text-right">
                   <input
-                    type="text"
-                    value={newName}
-                    onChange={(event) => setNewName(event.target.value)}
-                    placeholder="Add item name"
-                    maxLength={150}
-                    className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newAmount}
+                    onChange={(event) => setNewAmount(event.target.value)}
+                    placeholder="0.00"
+                    className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums dark:border-slate-600 dark:bg-slate-900"
                   />
-                  <select
-                    value={newSection}
-                    onChange={(event) =>
-                      setNewSection(event.target.value as 'income' | 'expense')
-                    }
-                    className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
-                  >
-                    <option value="expense">Expense</option>
-                    <option value="income">Income</option>
-                  </select>
-                </div>
-              </td>
-              <td className="px-3 py-2 text-right">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={newAmount}
-                  onChange={(event) => setNewAmount(event.target.value)}
-                  placeholder="0.00"
-                  className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums dark:border-slate-600 dark:bg-slate-900"
-                />
-              </td>
-              <td colSpan={3} className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
-                Add a new income or expense item for {monthLabel(month)}.
-              </td>
-              <td className="px-3 py-2 text-right">
-                <button
-                  type="button"
-                  onClick={() => void handleAdd()}
-                  disabled={adding || !newName.trim()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-                >
-                  <LuPlus className="h-3 w-3" /> {adding ? 'Adding…' : 'Add'}
-                </button>
-              </td>
-            </tr>
+                </td>
+                <td colSpan={3} className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  New item for {monthLabel(month)}.
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={cancelAdd}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAdd()}
+                      disabled={adding || !newName.trim()}
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      <LuPlus className="h-3 w-3" /> {adding ? 'Adding…' : 'Add'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
+        <div className="border-t border-slate-200 px-3 py-2 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setShowAddRow(true)}
+            disabled={showAddRow}
+            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50"
+          >
+            <LuPlus className="h-3 w-3" /> Add
+          </button>
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">

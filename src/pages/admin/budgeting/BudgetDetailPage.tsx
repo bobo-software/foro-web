@@ -14,6 +14,7 @@ import {
   budgetPeriodType,
   currentMonthIso,
   formatPercent,
+  monthLabel,
   statusBadgeClass,
   varianceTone,
 } from '@/utils/budget';
@@ -251,6 +252,26 @@ export function BudgetDetailPage() {
             >
               {BUDGET_STATUS_LABELS[currentBudget.status]}
             </span>
+            {effectiveView === 'monthly' && variance ? (
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                Month
+                <select
+                  value={
+                    variance.months.includes(selectedMonth)
+                      ? selectedMonth
+                      : variance.months[0] ?? ''
+                  }
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+                >
+                  {variance.months.map((item) => (
+                    <option key={item} value={item}>
+                      {monthLabel(item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -287,7 +308,6 @@ export function BudgetDetailPage() {
             variance={variance}
             currency={currency}
             selectedMonth={selectedMonth}
-            onMonthChange={setSelectedMonth}
             balances={currentBalances}
             onUpdateAmount={handleUpdateAmount}
             onAddItem={handleAddItem}
