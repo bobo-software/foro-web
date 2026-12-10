@@ -22,6 +22,9 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+/** Guards against an older variance request overwriting a newer one. */
+let varianceRequestId = 0;
+
 function requiredBusinessId(): number {
   const businessId = useBusinessStore.getState().currentBusiness?.id;
   if (businessId == null) throw new Error('Select a business first');
@@ -127,14 +130,17 @@ export const useBudgetStore = create<BudgetState>((set) => ({
   },
 
   async fetchVariance(id, options) {
+    const requestId = ++varianceRequestId;
     set({ loadingVariance: true, error: null });
     try {
       const [variance, monthlyVariance] = await Promise.all([
         budgetService.getVariance(id, options),
         budgetService.getMonthlyVariance(id, options),
       ]);
+      if (requestId !== varianceRequestId) return;
       set({ variance, monthlyVariance, loadingVariance: false });
     } catch (err) {
+      if (requestId !== varianceRequestId) return;
       set({
         error: errorMessage(err, 'Failed to load budget variance'),
         loadingVariance: false,

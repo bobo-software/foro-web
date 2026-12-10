@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from 'react';
+import { LuPlus } from 'react-icons/lu';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
 import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
@@ -11,7 +12,7 @@ import {
   projectionCutoff,
   varianceTone,
 } from '@/utils/budget';
-import type { BudgetBalance, BudgetVariance } from '@/types/budget';
+import type { BudgetBalance, BudgetVariance, BudgetVarianceLine } from '@/types/budget';
 
 interface BudgetMonthlyViewProps {
   variance: BudgetVariance;
@@ -20,6 +21,8 @@ interface BudgetMonthlyViewProps {
   onMonthChange: (month: string) => void;
   isMonthlyBudget: boolean;
   balances: BudgetBalance[];
+  onEditLine: (line: BudgetVarianceLine) => void;
+  onAddItem: () => void;
 }
 
 export function BudgetMonthlyView({
@@ -29,6 +32,8 @@ export function BudgetMonthlyView({
   onMonthChange,
   isMonthlyBudget,
   balances,
+  onEditLine,
+  onAddItem,
 }: BudgetMonthlyViewProps) {
   const month = variance.months.includes(selectedMonth)
     ? selectedMonth
@@ -95,6 +100,13 @@ export function BudgetMonthlyView({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          onClick={onAddItem}
+          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+        >
+          <LuPlus className="h-3.5 w-3.5" /> Add item
+        </button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -189,7 +201,12 @@ export function BudgetMonthlyView({
                     const variancePct = budget === 0 ? null : variance / budget;
                     const favourable = line.kind === 'income' ? actual >= budget : actual <= budget;
                     return (
-                      <tr key={line.id} className="border-t border-slate-100 dark:border-slate-700/60">
+                      <tr
+                        key={line.id}
+                        onClick={() => onEditLine(line)}
+                        title="Click to edit this item"
+                        className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700/60 dark:hover:bg-slate-700/40"
+                      >
                         <td className="px-3 py-1.5">
                           <div className="font-medium text-slate-800 dark:text-slate-100">
                             {line.name}

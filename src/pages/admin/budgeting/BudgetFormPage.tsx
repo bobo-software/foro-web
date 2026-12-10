@@ -364,9 +364,6 @@ export function BudgetFormPage() {
             <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-600 dark:bg-slate-900">
               Accrual · {config?.defaultCurrency ?? 'ZAR'}
             </div>
-            <div className="mt-1">
-              VAT basis: {config?.vatRegistered ? 'ex VAT (VAT registered)' : 'VAT-inclusive'}
-            </div>
           </div>
         </div>
 

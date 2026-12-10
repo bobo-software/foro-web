@@ -6,6 +6,10 @@ import AppPageHeader from '@/components/elements/AppPageHeader';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
 import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
+import {
+  BudgetItemEditorModal,
+  type BudgetItemSaveInput,
+} from '@/components/modals/BudgetItemEditorModal';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { formatCurrency } from '@/utils/currency';
 import { exportBudgetVarianceCsv } from '@/utils/budgetCsv';
@@ -18,6 +22,7 @@ import {
   varianceTone,
 } from '@/utils/budget';
 import { BudgetMonthlyView } from './BudgetMonthlyView';
+import type { BudgetVarianceLine } from '@/types/budget';
 
 export function BudgetDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -25,6 +30,7 @@ export function BudgetDetailPage() {
   const navigate = useNavigate();
   const currentBudget = useBudgetStore((s) => s.currentBudget);
   const currentBalances = useBudgetStore((s) => s.currentBalances);
+  const currentLines = useBudgetStore((s) => s.currentLines);
   const variance = useBudgetStore((s) => s.variance);
   const projectRollup = useBudgetStore((s) => s.projectRollup);
   const loading = useBudgetStore((s) => s.loading);
@@ -35,15 +41,27 @@ export function BudgetDetailPage() {
   const fetchVariance = useBudgetStore((s) => s.fetchVariance);
   const fetchProjectRollup = useBudgetStore((s) => s.fetchProjectRollup);
   const deleteBudget = useBudgetStore((s) => s.deleteBudget);
+  const createCategory = useBudgetStore((s) => s.createCategory);
+  const saveLines = useBudgetStore((s) => s.saveLines);
 
   const [view, setView] = useState<'monthly' | 'yearly'>('yearly');
   const [mode, setMode] = useState<'ytd' | 'annual'>('ytd');
   const [selectedMonth, setSelectedMonth] = useState('');
+  const [itemEditorOpen, setItemEditorOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<BudgetVarianceLine | null>(null);
 
   const budgetType = currentBudget
     ? budgetPeriodType(currentBudget.periodStart, currentBudget.periodEnd)
     : 'yearly';
   const isMonthlyBudget = budgetType === 'monthly';
+
+  const todayMonth = currentMonthIso();
+  const budgetStartMonth = currentBudget?.periodStart.slice(0, 7) ?? '';
+  const budgetInFuture = budgetStartMonth !== '' && todayMonth < budgetStartMonth;
+  // A monthly budget always opens in its month view; a future yearly budget
+  // defaults to Full year because YTD has no months yet.
+  const effectiveView = isMonthlyBudget ? 'monthly' : view;
+  const effectiveMode = budgetInFuture ? 'annual' : mode;
 
   useEffect(() => {
     if (!Number.isFinite(budgetId)) return;
@@ -52,19 +70,12 @@ export function BudgetDetailPage() {
   }, [budgetId, fetchFull, fetchProjectRollup]);
 
   useEffect(() => {
-    if (!currentBudget) return;
-    setView(
-      budgetPeriodType(currentBudget.periodStart, currentBudget.periodEnd) === 'monthly'
-        ? 'monthly'
-        : 'yearly',
-    );
-  }, [currentBudget?.id]);
-
-  useEffect(() => {
     if (!Number.isFinite(budgetId)) return;
     // The monthly view needs every month; the yearly view honours the YTD/full-year toggle.
-    void fetchVariance(budgetId, { mode: view === 'monthly' ? 'annual' : mode });
-  }, [budgetId, view, mode, fetchVariance]);
+    void fetchVariance(budgetId, {
+      mode: effectiveView === 'monthly' ? 'annual' : effectiveMode,
+    });
+  }, [budgetId, effectiveView, effectiveMode, fetchVariance]);
 
   useEffect(() => {
     if (!variance) return;
@@ -97,6 +108,101 @@ export function BudgetDetailPage() {
     }
   }
 
+  function openAddItem() {
+    setEditingItem(null);
+    setItemEditorOpen(true);
+  }
+
+  function openEditItem(line: BudgetVarianceLine) {
+    setEditingItem(line);
+    setItemEditorOpen(true);
+  }
+
+  function closeItemEditor() {
+    setItemEditorOpen(false);
+    setEditingItem(null);
+  }
+
+  const editorMonth = selectedMonth || variance?.months[0] || '';
+
+  function currentLineSpecs() {
+    return currentLines.map((line) => ({
+      categoryId: line.categoryId,
+      periodMonth: line.periodMonth,
+      amount: Number(line.amount),
+    }));
+  }
+
+  async function refreshAfterItemChange() {
+    await fetchFull(budgetId);
+    await fetchVariance(budgetId, {
+      mode: effectiveView === 'monthly' ? 'annual' : effectiveMode,
+    });
+  }
+
+  async function handleSaveItem(input: BudgetItemSaveInput) {
+    if (!editorMonth) {
+      toast.error('Choose a month first');
+      return;
+    }
+    const amountText = input.amount.trim();
+    const amount = amountText === '' ? null : Number(amountText);
+    if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
+      toast.error('Enter a valid amount');
+      return;
+    }
+
+    try {
+      const lines = currentLineSpecs();
+      if (editingItem) {
+        const next = lines.filter(
+          (line) => !(line.categoryId === editingItem.categoryId && line.periodMonth === editorMonth),
+        );
+        if (amount != null) {
+          next.push({ categoryId: editingItem.categoryId, periodMonth: editorMonth, amount });
+        }
+        await saveLines(budgetId, next);
+      } else {
+        if (!input.name.trim()) {
+          toast.error('Give the item a name');
+          return;
+        }
+        const category = await createCategory({
+          name: input.name.trim(),
+          kind: input.section === 'income' ? 'income' : 'expense',
+          section: input.section,
+          source: 'manual',
+          sourceKey: '',
+          sortOrder: 500,
+        });
+        await saveLines(budgetId, [
+          ...lines,
+          { categoryId: category.id, periodMonth: editorMonth, amount: amount ?? 0 },
+        ]);
+      }
+      await refreshAfterItemChange();
+      toast.success(editingItem ? 'Budget item updated' : 'Budget item added');
+      closeItemEditor();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not save the budget item');
+    }
+  }
+
+  async function handleRemoveItem() {
+    if (!editingItem || !editorMonth) return;
+    try {
+      const next = currentLineSpecs().filter(
+        (line) => !(line.categoryId === editingItem.categoryId && line.periodMonth === editorMonth),
+      );
+      await saveLines(budgetId, next);
+      await refreshAfterItemChange();
+      toast.success('Item removed from this month');
+      closeItemEditor();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not remove the budget item');
+    }
+  }
+
   if (!Number.isFinite(budgetId)) {
     return <div className="text-sm text-red-600 dark:text-red-400">Invalid budget id.</div>;
   }
@@ -121,11 +227,47 @@ export function BudgetDetailPage() {
     <div className="space-y-3">
       <AppPageHeader
         title={currentBudget.name}
-        subtitle={`${currentBudget.periodStart} – ${currentBudget.periodEnd} · ${currentBudget.currency}`}
+        subtitle={`${currentBudget.periodStart} – ${currentBudget.periodEnd} · ${currentBudget.currency} · ${isMonthlyBudget ? 'Monthly budget' : 'Yearly budget'}`}
         showBackButton
         onBackClick={() => navigate('/app/budgeting/budgets')}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!isMonthlyBudget ? (
+              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
+                {(['monthly', 'yearly'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setView(option)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                      view === option
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {option === 'monthly' ? 'Monthly' : 'Yearly'}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {effectiveView === 'yearly' && !isMonthlyBudget && !budgetInFuture ? (
+              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
+                {(['ytd', 'annual'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setMode(option)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                      effectiveMode === option
+                        ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {option === 'ytd' ? 'YTD' : 'Full year'}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <span
               className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(currentBudget.status)}`}
             >
@@ -159,57 +301,10 @@ export function BudgetDetailPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
-        <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
-          <span>VAT basis: {variance?.vatRegistered ? 'ex VAT (VAT registered)' : 'VAT-inclusive'}</span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-            {isMonthlyBudget ? 'Monthly budget' : 'Yearly budget'}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!isMonthlyBudget ? (
-            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
-              {(['monthly', 'yearly'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setView(option)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                    view === option
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {option === 'monthly' ? 'Monthly' : 'Yearly'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {view === 'yearly' && !isMonthlyBudget ? (
-            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
-              {(['ytd', 'annual'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setMode(option)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                    mode === option
-                      ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
-                      : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {option === 'ytd' ? 'Year to date' : 'Full year'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
       {loadingVariance && !variance ? (
         <div className="text-sm text-slate-500 dark:text-slate-400">Loading variance…</div>
       ) : variance ? (
-        view === 'monthly' ? (
+        effectiveView === 'monthly' ? (
           <BudgetMonthlyView
             variance={variance}
             currency={currency}
@@ -217,6 +312,8 @@ export function BudgetDetailPage() {
             onMonthChange={setSelectedMonth}
             isMonthlyBudget={isMonthlyBudget}
             balances={currentBalances}
+            onEditLine={openEditItem}
+            onAddItem={openAddItem}
           />
         ) : (
           <>
@@ -355,6 +452,21 @@ export function BudgetDetailPage() {
           Back to all budgets
         </Link>
       </div>
+
+      <BudgetItemEditorModal
+        isOpen={itemEditorOpen}
+        mode={editingItem ? 'edit' : 'new'}
+        categoryName={editingItem?.name}
+        section={editingItem?.section}
+        month={editorMonth}
+        initialAmount={
+          editingItem ? String(editingItem.budgetByMonth[editorMonth] ?? '') : ''
+        }
+        saving={saving}
+        onClose={closeItemEditor}
+        onSave={handleSaveItem}
+        onRemove={editingItem ? handleRemoveItem : undefined}
+      />
     </div>
   );
 }
