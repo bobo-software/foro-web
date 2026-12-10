@@ -37,6 +37,13 @@ interface MeResponseData {
   isSuperAdmin?: boolean;
 }
 
+/**
+ * Coalesces concurrent session checks. `AuthProvider`, storage events and
+ * other callers can all ask for a verify at once; without this they fan out
+ * into duplicate `/auth/me` calls and re-render loops.
+ */
+let verifySessionInFlight: Promise<boolean> | null = null;
+
 const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -86,58 +93,81 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      verifySession: async (): Promise<boolean> => {
-        const token = TokenManager.getAccessToken();
-        const { sessionUser } = get();
+      verifySession: (): Promise<boolean> => {
+        if (verifySessionInFlight) return verifySessionInFlight;
 
-        if (!token && !sessionUser?.accessToken) {
-          set({ sessionUser: null, accessToken: null, isLoading: false });
-          return false;
-        }
+        verifySessionInFlight = (async (): Promise<boolean> => {
+          const token = TokenManager.getAccessToken();
+          const { sessionUser } = get();
 
-        if (!token && sessionUser?.accessToken) {
-          TokenManager.setAccessToken(sessionUser.accessToken);
-        }
-
-        set({ isLoading: true });
-
-        try {
-          const response = await foroApiClient.get<MeResponseData>(API_CONFIG.endpoints.me);
-
-          if (response.success && response.data) {
-            const user = response.data;
-            const fullName = [user.name, user.lastName].filter(Boolean).join(' ').trim() || user.name;
-
-            const updatedUser: SessionUser = {
-              ...sessionUser,
-              id: user.id,
-              email: user.email ?? '',
-              name: fullName,
-              full_name: fullName,
-              first_name: user.name,
-              last_name: user.lastName ?? undefined,
-              phone: user.phone,
-              isSuperAdmin: user.isSuperAdmin ?? false,
-              accessToken: token || sessionUser?.accessToken || '',
-            };
-
-            set({
-              sessionUser: updatedUser,
-              accessToken: token,
-              isLoading: false,
-              error: null,
-            });
-            return true;
+          if (!token && !sessionUser?.accessToken) {
+            set({ sessionUser: null, accessToken: null, isLoading: false });
+            return false;
           }
 
-          TokenManager.clearAll();
-          set({ sessionUser: null, accessToken: null, isLoading: false });
-          return false;
-        } catch {
-          TokenManager.clearAll();
-          set({ sessionUser: null, accessToken: null, isLoading: false });
-          return false;
-        }
+          if (!token && sessionUser?.accessToken) {
+            TokenManager.setAccessToken(sessionUser.accessToken);
+          }
+
+          set({ isLoading: true });
+
+          try {
+            const response = await foroApiClient.get<MeResponseData>(API_CONFIG.endpoints.me);
+
+            if (response.success && response.data) {
+              const user = response.data;
+              const fullName = [user.name, user.lastName].filter(Boolean).join(' ').trim() || user.name;
+
+              const updatedUser: SessionUser = {
+                ...sessionUser,
+                id: user.id,
+                email: user.email ?? '',
+                name: fullName,
+                full_name: fullName,
+                first_name: user.name,
+                last_name: user.lastName ?? undefined,
+                phone: user.phone,
+                isSuperAdmin: user.isSuperAdmin ?? false,
+                accessToken: token || sessionUser?.accessToken || '',
+              };
+
+              const unchanged =
+                sessionUser != null &&
+                sessionUser.id === updatedUser.id &&
+                sessionUser.email === updatedUser.email &&
+                sessionUser.name === updatedUser.name &&
+                sessionUser.last_name === updatedUser.last_name &&
+                sessionUser.phone === updatedUser.phone &&
+                sessionUser.isSuperAdmin === updatedUser.isSuperAdmin &&
+                sessionUser.accessToken === updatedUser.accessToken;
+
+              if (unchanged) {
+                set({ isLoading: false, error: null });
+                return true;
+              }
+
+              set({
+                sessionUser: updatedUser,
+                accessToken: token,
+                isLoading: false,
+                error: null,
+              });
+              return true;
+            }
+
+            TokenManager.clearAll();
+            set({ sessionUser: null, accessToken: null, isLoading: false });
+            return false;
+          } catch {
+            TokenManager.clearAll();
+            set({ sessionUser: null, accessToken: null, isLoading: false });
+            return false;
+          }
+        })().finally(() => {
+          verifySessionInFlight = null;
+        });
+
+        return verifySessionInFlight;
       },
 
       setLoading: (loading: boolean) => set({ isLoading: loading }),
