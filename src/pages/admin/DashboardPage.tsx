@@ -10,6 +10,7 @@ import { useDashboardStore } from '@/stores/data/DashboardStore';
 import { formatCurrency } from '@/utils/currency';
 import type { Company } from '@/types/company';
 import { DashboardTaxTile } from './tax/DashboardTaxTile';
+import { DashboardBudgetTile } from './budgeting/DashboardBudgetTile';
 import {
   LuUsers,
   LuFileText,
@@ -428,7 +429,12 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {!isSuperAdmin && !businessLoading && !!currentBusiness && <DashboardTaxTile />}
+      {!isSuperAdmin && !businessLoading && !!currentBusiness && (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <DashboardTaxTile />
+          <DashboardBudgetTile />
+        </div>
+      )}
 
       <RecentInvoicesTable
         invoices={recentInvoices}

@@ -66,6 +66,12 @@ const TaxPage = lazy(() => import('@pages/admin/tax/TaxPage').then((m) => ({ def
 const TaxOverviewPage = lazy(() => import('@pages/admin/tax/TaxOverviewPage').then((m) => ({ default: m.TaxOverviewPage })));
 const TaxProfilePage = lazy(() => import('@pages/admin/tax/TaxProfilePage').then((m) => ({ default: m.TaxProfilePage })));
 const TaxReturnsPage = lazy(() => import('@pages/admin/tax/TaxReturnsPage').then((m) => ({ default: m.TaxReturnsPage })));
+const BudgetingPage = lazy(() => import('@pages/admin/budgeting/BudgetingPage').then((m) => ({ default: m.BudgetingPage })));
+const BudgetOverviewPage = lazy(() => import('@pages/admin/budgeting/BudgetOverviewPage').then((m) => ({ default: m.BudgetOverviewPage })));
+const BudgetsPage = lazy(() => import('@pages/admin/budgeting/BudgetsPage').then((m) => ({ default: m.BudgetsPage })));
+const BudgetFormPage = lazy(() => import('@pages/admin/budgeting/BudgetFormPage').then((m) => ({ default: m.BudgetFormPage })));
+const BudgetDetailPage = lazy(() => import('@pages/admin/budgeting/BudgetDetailPage').then((m) => ({ default: m.BudgetDetailPage })));
+const BudgetCategoriesPage = lazy(() => import('@pages/admin/budgeting/BudgetCategoriesPage').then((m) => ({ default: m.BudgetCategoriesPage })));
 const TaxReturnDetailPage = lazy(() => import('@pages/admin/tax/TaxReturnDetailPage').then((m) => ({ default: m.TaxReturnDetailPage })));
 const EmployeeListPage = lazy(() => import('@pages/admin/payroll/EmployeeListPage').then((m) => ({ default: m.EmployeeListPage })));
 const EmployeeFormPage = lazy(() => import('@pages/admin/payroll/EmployeeFormPage').then((m) => ({ default: m.EmployeeFormPage })));
@@ -303,6 +309,15 @@ function App() {
                 <Route path="returns" element={<TaxReturnsPage />} />
                 <Route path="returns/:id" element={<TaxReturnDetailPage />} />
                 <Route path="profile" element={<TaxProfilePage />} />
+              </Route>
+              <Route path="budgeting" element={<BudgetingPage />}>
+                <Route index element={<Navigate to="overview" replace />} />
+                <Route path="overview" element={<BudgetOverviewPage />} />
+                <Route path="budgets" element={<BudgetsPage />} />
+                <Route path="budgets/create" element={<BudgetFormPage />} />
+                <Route path="budgets/:id" element={<BudgetDetailPage />} />
+                <Route path="budgets/:id/edit" element={<BudgetFormPage />} />
+                <Route path="categories" element={<BudgetCategoriesPage />} />
               </Route>
               <Route path="quotations" element={<Outlet />}>
                 <Route index element={<QuotationListPage />} />

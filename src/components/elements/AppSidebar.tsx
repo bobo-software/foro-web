@@ -15,12 +15,14 @@ import {
   LuCreditCard,
   LuUsers,
   LuLandmark,
+  LuCalculator,
 } from 'react-icons/lu';
 import AppText from '@/components/text/AppText';
 import useThemeStore from '../../stores/state/ThemeStore';
 import useAuthStore from '../../stores/data/AuthStore';
 import { useBusinessStore } from '../../stores/data/BusinessStore';
 import { useCanManagePayroll } from '../../hooks/useBusinessRole';
+import { useSubscriptionLimits } from '../../hooks';
 import StorageService from '../../services/storageService';
 
 const AppSidebar = () => {
@@ -30,6 +32,8 @@ const AppSidebar = () => {
   const isSuperAdmin = useAuthStore((s) => s.sessionUser?.isSuperAdmin);
   const currentBusiness = useBusinessStore((s) => s.currentBusiness);
   const { canManage: canManagePayroll } = useCanManagePayroll(currentBusiness?.id);
+  const { tier } = useSubscriptionLimits();
+  const canUseBudgeting = canManagePayroll && tier !== 'free';
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +105,7 @@ const AppSidebar = () => {
         {navLink('/app/purchasing', 'Payments', <LuShoppingCart className="w-4 h-4" />)}
         {canManagePayroll && navLink('/app/payroll', 'Payroll', <LuUsers className="w-4 h-4" />)}
         {canManagePayroll && navLink('/app/tax', 'Tax', <LuLandmark className="w-4 h-4" />)}
+        {canUseBudgeting && navLink('/app/budgeting', 'Budgeting', <LuCalculator className="w-4 h-4" />)}
         {navLink('/app/items', 'Stock', <LuPackage className="w-4 h-4" />)}
         {navLink('/app/payments', 'Payments', <LuWallet className="w-4 h-4" />)}
         {navLink('/app/projects', 'Projects', <LuFolderOpen className="w-4 h-4" />)}
