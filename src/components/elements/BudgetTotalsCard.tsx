@@ -1,5 +1,5 @@
 import { formatCurrency } from '@/utils/currency';
-import { formatPercent, varianceTone } from '@/utils/budget';
+import { varianceTone } from '@/utils/budget';
 import type { VarianceTotals } from '@/types/budget';
 
 interface BudgetTotalsCardProps {
@@ -24,7 +24,6 @@ export function BudgetTotalsCard({ title, totals, currency, subtitle }: BudgetTo
       <div className={`mt-1 text-xs font-medium ${varianceTone(totals.favourable, totals.variance)}`}>
         {totals.variance >= 0 ? '+' : ''}
         {formatCurrency(totals.variance, currency)}
-        {totals.variancePct != null ? ` · ${formatPercent(totals.variancePct, 1)}` : ''}
       </div>
       {subtitle ? (
         <div className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{subtitle}</div>

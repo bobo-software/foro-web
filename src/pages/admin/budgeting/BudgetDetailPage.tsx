@@ -13,7 +13,6 @@ import {
   BUDGET_STATUS_LABELS,
   budgetPeriodType,
   currentMonthIso,
-  formatPercent,
   monthLabel,
   statusBadgeClass,
   varianceTone,
@@ -306,6 +305,7 @@ export function BudgetDetailPage() {
         effectiveView === 'monthly' ? (
           <BudgetMonthlyView
             variance={variance}
+            budgetId={budgetId}
             currency={currency}
             selectedMonth={selectedMonth}
             balances={currentBalances}
@@ -329,7 +329,6 @@ export function BudgetDetailPage() {
                       <th className="px-3 py-2 text-right font-medium">Budget</th>
                       <th className="px-3 py-2 text-right font-medium">Actual</th>
                       <th className="px-3 py-2 text-right font-medium">Variance</th>
-                      <th className="px-3 py-2 text-right font-medium">%</th>
                       <th className="px-3 py-2 text-right font-medium">Status</th>
                     </tr>
                   </thead>
@@ -351,9 +350,6 @@ export function BudgetDetailPage() {
                         <td className={`px-3 py-1.5 text-right tabular-nums ${varianceTone(line.favourable, line.variance)}`}>
                           {line.variance >= 0 ? '+' : ''}
                           {formatCurrency(line.variance, currency)}
-                        </td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
-                          {formatPercent(line.variancePct, 1)}
                         </td>
                         <td className="px-3 py-1.5 text-right">
                           <span
@@ -391,7 +387,7 @@ export function BudgetDetailPage() {
       )}
 
       {effectiveView === 'yearly' ? (
-        <BudgetBalancesCard balances={currentBalances} currency={currency} />
+        <BudgetBalancesCard budgetId={budgetId} balances={currentBalances} currency={currency} />
       ) : null}
 
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

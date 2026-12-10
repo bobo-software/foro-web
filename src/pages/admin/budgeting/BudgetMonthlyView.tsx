@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LuPlus } from 'react-icons/lu';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
 import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
 import { formatCurrency } from '@/utils/currency';
 import {
-  formatPercent,
   monthLabel,
   monthVarianceTotals,
   varianceTone,
@@ -14,6 +14,7 @@ import type { BudgetBalance, BudgetVariance, BudgetVarianceLine } from '@/types/
 
 interface BudgetMonthlyViewProps {
   variance: BudgetVariance;
+  budgetId: number;
   currency: string;
   selectedMonth: string;
   balances: BudgetBalance[];
@@ -27,6 +28,7 @@ interface BudgetMonthlyViewProps {
 
 export function BudgetMonthlyView({
   variance,
+  budgetId,
   currency,
   selectedMonth,
   balances,
@@ -44,6 +46,7 @@ export function BudgetMonthlyView({
       variance.lines.filter(
         (line) =>
           line.hasBudget ||
+          line.source === 'manual' ||
           (line.budgetByMonth[month] ?? 0) !== 0 ||
           (line.actualByMonth[month] ?? 0) !== 0,
       ),
@@ -171,7 +174,6 @@ export function BudgetMonthlyView({
               <th className="px-3 py-2 text-right font-medium">Budget</th>
               <th className="px-3 py-2 text-right font-medium">Actual</th>
               <th className="px-3 py-2 text-right font-medium">Variance</th>
-              <th className="px-3 py-2 text-right font-medium">%</th>
               <th className="px-3 py-2 text-right font-medium">Status</th>
             </tr>
           </thead>
@@ -203,7 +205,6 @@ export function BudgetMonthlyView({
                     const budget = line.budgetByMonth[month] ?? 0;
                     const actual = line.actualByMonth[month] ?? 0;
                     const variance = actual - budget;
-                    const variancePct = budget === 0 ? null : variance / budget;
                     const favourable = line.kind === 'income' ? actual >= budget : actual <= budget;
                     return (
                       <tr key={line.id} className="border-t border-slate-100 dark:border-slate-700/60">
@@ -260,9 +261,6 @@ export function BudgetMonthlyView({
                           {variance >= 0 ? '+' : ''}
                           {formatCurrency(variance, currency)}
                         </td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
-                          {formatPercent(variancePct, 1)}
-                        </td>
                         <td className="px-3 py-1.5 text-right">
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
@@ -292,9 +290,6 @@ export function BudgetMonthlyView({
                     <td className={`px-3 py-1.5 text-right font-medium tabular-nums ${varianceTone(groupFavourable, groupVariance)}`}>
                       {groupVariance >= 0 ? '+' : ''}
                       {formatCurrency(groupVariance, currency)}
-                    </td>
-                    <td className="px-3 py-1.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
-                      {groupBudget === 0 ? '—' : formatPercent(groupVariance / groupBudget, 1)}
                     </td>
                     <td />
                   </tr>
@@ -337,7 +332,7 @@ export function BudgetMonthlyView({
                     className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums dark:border-slate-600 dark:bg-slate-900"
                   />
                 </td>
-                <td colSpan={3} className="px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <td colSpan={2} className="px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   New item for {monthLabel(month)}.
                 </td>
                 <td className="px-3 py-1.5 text-right">
@@ -363,7 +358,7 @@ export function BudgetMonthlyView({
             ) : null}
           </tbody>
         </table>
-        <div className="border-t border-slate-200 px-3 py-2 dark:border-slate-700">
+        <div className="flex items-center justify-between border-t border-slate-200 px-3 py-2 dark:border-slate-700">
           <button
             type="button"
             onClick={() => setShowAddRow(true)}
@@ -372,6 +367,12 @@ export function BudgetMonthlyView({
           >
             <LuPlus className="h-3 w-3" /> Add
           </button>
+          <Link
+            to="/app/budgeting/categories"
+            className="text-[11px] font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
+          >
+            Manage categories
+          </Link>
         </div>
       </div>
 
@@ -385,7 +386,7 @@ export function BudgetMonthlyView({
         <BudgetMonthlySpendBars variance={variance} currency={currency} />
       </div>
 
-      <BudgetBalancesCard balances={balances} currency={currency} />
+      <BudgetBalancesCard budgetId={budgetId} balances={balances} currency={currency} />
     </div>
   );
 }
