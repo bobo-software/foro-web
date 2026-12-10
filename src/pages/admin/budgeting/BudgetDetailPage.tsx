@@ -288,7 +288,6 @@ export function BudgetDetailPage() {
             currency={currency}
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
-            isMonthlyBudget={isMonthlyBudget}
             balances={currentBalances}
             onUpdateAmount={handleUpdateAmount}
             onAddItem={handleAddItem}

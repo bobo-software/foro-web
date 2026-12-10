@@ -8,8 +8,6 @@ import {
   formatPercent,
   monthLabel,
   monthVarianceTotals,
-  projectBudgetVariance,
-  projectionCutoff,
   varianceTone,
 } from '@/utils/budget';
 import type { BudgetBalance, BudgetVariance, BudgetVarianceLine } from '@/types/budget';
@@ -19,7 +17,6 @@ interface BudgetMonthlyViewProps {
   currency: string;
   selectedMonth: string;
   onMonthChange: (month: string) => void;
-  isMonthlyBudget: boolean;
   balances: BudgetBalance[];
   onUpdateAmount: (line: BudgetVarianceLine, value: string) => Promise<void>;
   onAddItem: (input: {
@@ -34,7 +31,6 @@ export function BudgetMonthlyView({
   currency,
   selectedMonth,
   onMonthChange,
-  isMonthlyBudget,
   balances,
   onUpdateAmount,
   onAddItem,
@@ -44,10 +40,6 @@ export function BudgetMonthlyView({
     : variance.months[0] ?? '';
 
   const totals = useMemo(() => monthVarianceTotals(variance.lines, month), [variance.lines, month]);
-
-  const projection = useMemo(() => {
-    return projectBudgetVariance(variance.lines, projectionCutoff(variance.months));
-  }, [variance.lines, variance.months]);
 
   const visibleLines = useMemo(
     () =>
@@ -80,6 +72,7 @@ export function BudgetMonthlyView({
   );
 
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newSection, setNewSection] = useState<'income' | 'expense'>('expense');
   const [newAmount, setNewAmount] = useState('');
@@ -105,27 +98,38 @@ export function BudgetMonthlyView({
     });
   }
 
+  function startEdit(line: BudgetVarianceLine) {
+    setEdit(line, String(line.budgetByMonth[month] ?? ''));
+    setEditingKey(editKey(line));
+  }
+
   async function commitEdit(line: BudgetVarianceLine) {
     const key = editKey(line);
-    if (!(key in edits)) return;
+    if (!(key in edits)) {
+      setEditingKey(null);
+      return;
+    }
     const raw = edits[key];
     const current = line.budgetByMonth[month] ?? 0;
     const next = raw.trim() === '' ? null : Number(raw);
 
     if (next != null && (!Number.isFinite(next) || next < 0)) {
       clearEdit(line);
+      setEditingKey(null);
       return;
     }
     if (next == null ? current === 0 : next === current) {
       clearEdit(line);
+      setEditingKey(null);
       return;
     }
 
     try {
       await onUpdateAmount(line, raw);
       clearEdit(line);
+      setEditingKey(null);
     } catch {
-      // Keep the typed value so the user can correct it.
+      // Keep the input open so the user can correct the value.
     }
   }
 
@@ -154,7 +158,10 @@ export function BudgetMonthlyView({
           Month
           <select
             value={month}
-            onChange={(event) => onMonthChange(event.target.value)}
+            onChange={(event) => {
+              setEditingKey(null);
+              onMonthChange(event.target.value);
+            }}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-900"
           >
             {variance.months.map((item) => (
@@ -170,49 +177,6 @@ export function BudgetMonthlyView({
         <BudgetTotalsCard title="Income" totals={totals.income} currency={currency} subtitle={monthLabel(month)} />
         <BudgetTotalsCard title="Expenses" totals={totals.expense} currency={currency} subtitle={monthLabel(month)} />
         <BudgetTotalsCard title="Net" totals={totals.net} currency={currency} subtitle={monthLabel(month)} />
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          {isMonthlyBudget ? 'Projected month' : 'Projected full year'}
-        </h2>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Actual year-to-date plus the budget for the remaining months.
-        </p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-slate-500 dark:text-slate-400">
-                <th className="px-2 py-1.5 text-left font-medium">Metric</th>
-                <th className="px-2 py-1.5 text-right font-medium">Projected</th>
-                <th className="px-2 py-1.5 text-right font-medium">Actual to date</th>
-                <th className="px-2 py-1.5 text-right font-medium">Remaining budget</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(
-                [
-                  ['Income', projection.income],
-                  ['Expenses', projection.expense],
-                  ['Net', projection.net],
-                ] as const
-              ).map(([label, value]) => (
-                <tr key={label} className="border-t border-slate-100 dark:border-slate-700/60">
-                  <td className="px-2 py-1.5 font-medium text-slate-700 dark:text-slate-200">{label}</td>
-                  <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                    {formatCurrency(value.projected, currency)}
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                    {formatCurrency(value.actualToDate, currency)}
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                    {formatCurrency(value.remainingBudget, currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -272,24 +236,38 @@ export function BudgetMonthlyView({
                           </div>
                         </td>
                         <td className="px-3 py-1.5 text-right">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={valueFor(line)}
-                            onChange={(event) => setEdit(line, event.target.value)}
-                            onBlur={() => void commitEdit(line)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
-                                (event.target as HTMLInputElement).blur();
-                              }
-                              if (event.key === 'Escape') {
-                                clearEdit(line);
-                              }
-                            }}
-                            aria-label={`${line.name} ${monthLabel(month)} budget`}
-                            className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
-                          />
+                          {editingKey === editKey(line) ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={valueFor(line)}
+                              autoFocus
+                              onFocus={(event) => event.target.select()}
+                              onChange={(event) => setEdit(line, event.target.value)}
+                              onBlur={() => void commitEdit(line)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  (event.target as HTMLInputElement).blur();
+                                }
+                                if (event.key === 'Escape') {
+                                  clearEdit(line);
+                                  setEditingKey(null);
+                                }
+                              }}
+                              aria-label={`${line.name} ${monthLabel(month)} budget`}
+                              className="w-28 rounded border border-indigo-300 bg-white px-1.5 py-1 text-right text-xs tabular-nums text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-indigo-500 dark:bg-slate-900 dark:text-slate-200"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => startEdit(line)}
+                              title="Click to edit"
+                              className="w-28 rounded px-1.5 py-1 text-right text-xs tabular-nums text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/60"
+                            >
+                              {budget === 0 ? '—' : formatCurrency(budget, currency)}
+                            </button>
+                          )}
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
                           {formatCurrency(actual, currency)}

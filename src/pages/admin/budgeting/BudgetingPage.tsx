@@ -63,7 +63,7 @@ export function BudgetingPage() {
       <div>
         <h1 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Budgeting</h1>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          All budgets for {currentBusiness.name}. Open one to see its monthly items and projections.
+          All budgets for {currentBusiness.name}. Open one to see its monthly items.
         </p>
       </div>
       <BudgetsPage />
