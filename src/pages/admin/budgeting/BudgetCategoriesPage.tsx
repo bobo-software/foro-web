@@ -119,7 +119,6 @@ export function BudgetCategoriesPage() {
           >
             <option value="income">Income</option>
             <option value="expense">Expense</option>
-            <option value="other_spend">Other spends</option>
           </select>
         </label>
         <label className="text-xs font-medium text-slate-700 dark:text-slate-300 lg:col-span-2">
@@ -196,12 +195,7 @@ export function BudgetCategoriesPage() {
           {
             id: 'section',
             header: 'Section',
-            render: (category) =>
-              category.section === 'income'
-                ? 'Income'
-                : category.section === 'other_spend'
-                  ? 'Other spends'
-                  : 'Expense',
+            render: (category) => (category.section === 'income' ? 'Income' : 'Expense'),
           },
           {
             id: 'source',

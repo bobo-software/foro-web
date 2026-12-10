@@ -37,10 +37,10 @@ export function BudgetMonthGrid({
   }
 
   const sectionOf = (category: BudgetCategory) =>
-    category.section ?? (category.kind === 'income' ? 'income' : 'expense');
+    category.section === 'income' ? 'income' : 'expense';
 
   const groups: Array<{
-    key: 'income' | 'expense' | 'other_spend';
+    key: 'income' | 'expense';
     label: string;
     rows: BudgetCategory[];
   }> = [
@@ -53,11 +53,6 @@ export function BudgetMonthGrid({
       key: 'expense',
       label: 'Expenses',
       rows: categories.filter((category) => sectionOf(category) === 'expense'),
-    },
-    {
-      key: 'other_spend',
-      label: 'Other spends',
-      rows: categories.filter((category) => sectionOf(category) === 'other_spend'),
     },
   ];
 

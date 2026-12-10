@@ -141,15 +141,6 @@ export interface BudgetMonthlyVariance {
   monthly: BudgetVarianceMonth[];
 }
 
-export interface BudgetProjectRollup {
-  id: number;
-  name: string;
-  companyId: number;
-  budgetAmount: number | null;
-  budgetHours: number | null;
-  billableMinutes: number;
-}
-
 export interface SaveBudgetLineInput {
   categoryId: number;
   periodMonth: string;

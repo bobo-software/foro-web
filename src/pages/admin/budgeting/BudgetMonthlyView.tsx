@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
@@ -21,8 +21,12 @@ interface BudgetMonthlyViewProps {
   onMonthChange: (month: string) => void;
   isMonthlyBudget: boolean;
   balances: BudgetBalance[];
-  onEditLine: (line: BudgetVarianceLine) => void;
-  onAddItem: () => void;
+  onUpdateAmount: (line: BudgetVarianceLine, value: string) => Promise<void>;
+  onAddItem: (input: {
+    name: string;
+    section: 'income' | 'expense';
+    amount: string;
+  }) => Promise<void>;
 }
 
 export function BudgetMonthlyView({
@@ -32,7 +36,7 @@ export function BudgetMonthlyView({
   onMonthChange,
   isMonthlyBudget,
   balances,
-  onEditLine,
+  onUpdateAmount,
   onAddItem,
 }: BudgetMonthlyViewProps) {
   const month = variance.months.includes(selectedMonth)
@@ -57,7 +61,7 @@ export function BudgetMonthlyView({
   );
 
   const sectionOf = (line: (typeof visibleLines)[number]) =>
-    line.section ?? (line.kind === 'income' ? 'income' : 'expense');
+    line.section === 'income' ? 'income' : 'expense';
 
   const sections = useMemo(
     () => [
@@ -71,20 +75,80 @@ export function BudgetMonthlyView({
         label: 'Expenses',
         rows: visibleLines.filter((line) => sectionOf(line) === 'expense'),
       },
-      {
-        key: 'other_spend' as const,
-        label: 'Other spends',
-        rows: visibleLines.filter((line) => sectionOf(line) === 'other_spend'),
-      },
     ],
     [visibleLines],
   );
+
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [newName, setNewName] = useState('');
+  const [newSection, setNewSection] = useState<'income' | 'expense'>('expense');
+  const [newAmount, setNewAmount] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  function editKey(line: BudgetVarianceLine) {
+    return `${line.id}:${month}`;
+  }
+
+  function valueFor(line: BudgetVarianceLine) {
+    return edits[editKey(line)] ?? String(line.budgetByMonth[month] ?? '');
+  }
+
+  function setEdit(line: BudgetVarianceLine, value: string) {
+    setEdits((current) => ({ ...current, [editKey(line)]: value }));
+  }
+
+  function clearEdit(line: BudgetVarianceLine) {
+    setEdits((current) => {
+      const next = { ...current };
+      delete next[editKey(line)];
+      return next;
+    });
+  }
+
+  async function commitEdit(line: BudgetVarianceLine) {
+    const key = editKey(line);
+    if (!(key in edits)) return;
+    const raw = edits[key];
+    const current = line.budgetByMonth[month] ?? 0;
+    const next = raw.trim() === '' ? null : Number(raw);
+
+    if (next != null && (!Number.isFinite(next) || next < 0)) {
+      clearEdit(line);
+      return;
+    }
+    if (next == null ? current === 0 : next === current) {
+      clearEdit(line);
+      return;
+    }
+
+    try {
+      await onUpdateAmount(line, raw);
+      clearEdit(line);
+    } catch {
+      // Keep the typed value so the user can correct it.
+    }
+  }
+
+  async function handleAdd() {
+    if (!newName.trim()) return;
+    setAdding(true);
+    try {
+      await onAddItem({ name: newName, section: newSection, amount: newAmount });
+      setNewName('');
+      setNewSection('expense');
+      setNewAmount('');
+    } catch {
+      // Keep the draft values.
+    } finally {
+      setAdding(false);
+    }
+  }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
         <span className="text-slate-500 dark:text-slate-400">
-          Monthly budget · budget vs actual for the selected month
+          Monthly budget · click an amount to edit
         </span>
         <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
           Month
@@ -100,13 +164,6 @@ export function BudgetMonthlyView({
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          onClick={onAddItem}
-          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-        >
-          <LuPlus className="h-3.5 w-3.5" /> Add item
-        </button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -201,12 +258,7 @@ export function BudgetMonthlyView({
                     const variancePct = budget === 0 ? null : variance / budget;
                     const favourable = line.kind === 'income' ? actual >= budget : actual <= budget;
                     return (
-                      <tr
-                        key={line.id}
-                        onClick={() => onEditLine(line)}
-                        title="Click to edit this item"
-                        className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700/60 dark:hover:bg-slate-700/40"
-                      >
+                      <tr key={line.id} className="border-t border-slate-100 dark:border-slate-700/60">
                         <td className="px-3 py-1.5">
                           <div className="font-medium text-slate-800 dark:text-slate-100">
                             {line.name}
@@ -219,8 +271,25 @@ export function BudgetMonthlyView({
                                 : 'Expense'}
                           </div>
                         </td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                          {formatCurrency(budget, currency)}
+                        <td className="px-3 py-1.5 text-right">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={valueFor(line)}
+                            onChange={(event) => setEdit(line, event.target.value)}
+                            onBlur={() => void commitEdit(line)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                (event.target as HTMLInputElement).blur();
+                              }
+                              if (event.key === 'Escape') {
+                                clearEdit(line);
+                              }
+                            }}
+                            aria-label={`${line.name} ${monthLabel(month)} budget`}
+                            className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums text-slate-700 focus:border-indigo-400 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                          />
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
                           {formatCurrency(actual, currency)}
@@ -270,6 +339,54 @@ export function BudgetMonthlyView({
                 </Fragment>
               );
             })}
+            <tr className="border-t-2 border-slate-200 bg-slate-50/60 dark:border-slate-600 dark:bg-slate-800/30">
+              <td className="px-3 py-2">
+                <div className="flex flex-col gap-1">
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    placeholder="Add item name"
+                    maxLength={150}
+                    className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
+                  />
+                  <select
+                    value={newSection}
+                    onChange={(event) =>
+                      setNewSection(event.target.value as 'income' | 'expense')
+                    }
+                    className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+                  >
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
+              </td>
+              <td className="px-3 py-2 text-right">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={newAmount}
+                  onChange={(event) => setNewAmount(event.target.value)}
+                  placeholder="0.00"
+                  className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums dark:border-slate-600 dark:bg-slate-900"
+                />
+              </td>
+              <td colSpan={3} className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                Add a new income or expense item for {monthLabel(month)}.
+              </td>
+              <td className="px-3 py-2 text-right">
+                <button
+                  type="button"
+                  onClick={() => void handleAdd()}
+                  disabled={adding || !newName.trim()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  <LuPlus className="h-3 w-3" /> {adding ? 'Adding…' : 'Add'}
+                </button>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

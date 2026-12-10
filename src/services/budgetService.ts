@@ -6,7 +6,6 @@ import type {
   BudgetFull,
   BudgetLine,
   BudgetMonthlyVariance,
-  BudgetProjectRollup,
   BudgetVariance,
   BudgetBalance,
   CreateBudgetCategoryInput,
@@ -81,11 +80,6 @@ class BudgetService {
         ...(options.asOf ? { asOf: options.asOf } : {}),
       },
     );
-    return response.data;
-  }
-
-  async getProjectRollup(id: number): Promise<BudgetProjectRollup[]> {
-    const response = await foroApiClient.get<BudgetProjectRollup[]>(`${BASE}/${id}/projects`);
     return response.data;
   }
 

@@ -8,7 +8,6 @@ import type {
   BudgetFull,
   BudgetLine,
   BudgetMonthlyVariance,
-  BudgetProjectRollup,
   BudgetVariance,
   BudgetBalance,
   CreateBudgetCategoryInput,
@@ -41,7 +40,6 @@ interface BudgetState {
   currentBalances: BudgetBalance[];
   variance: BudgetVariance | null;
   monthlyVariance: BudgetMonthlyVariance | null;
-  projectRollup: BudgetProjectRollup[];
   loading: boolean;
   loadingVariance: boolean;
   saving: boolean;
@@ -51,7 +49,6 @@ interface BudgetState {
   fetchCategories: () => Promise<void>;
   fetchFull: (id: number) => Promise<BudgetFull>;
   fetchVariance: (id: number, options: { mode: 'annual' | 'ytd'; asOf?: string }) => Promise<void>;
-  fetchProjectRollup: (id: number) => Promise<void>;
   createBudget: (input: Omit<CreateBudgetInput, 'businessId'>) => Promise<Budget>;
   updateBudget: (id: number, input: UpdateBudgetInput) => Promise<Budget>;
   deleteBudget: (id: number) => Promise<void>;
@@ -73,7 +70,6 @@ export const useBudgetStore = create<BudgetState>((set) => ({
   currentBalances: [],
   variance: null,
   monthlyVariance: null,
-  projectRollup: [],
   loading: false,
   loadingVariance: false,
   saving: false,
@@ -147,15 +143,6 @@ export const useBudgetStore = create<BudgetState>((set) => ({
         variance: null,
         monthlyVariance: null,
       });
-    }
-  },
-
-  async fetchProjectRollup(id) {
-    try {
-      const projectRollup = await budgetService.getProjectRollup(id);
-      set({ projectRollup });
-    } catch {
-      set({ projectRollup: [] });
     }
   },
 

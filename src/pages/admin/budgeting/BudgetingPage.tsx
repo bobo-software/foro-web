@@ -1,16 +1,10 @@
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useCanManagePayroll } from '@/hooks/useBusinessRole';
 import { useSubscriptionLimits } from '@/hooks';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-
-const TABS = [
-  { label: 'Overview', path: '/app/budgeting/overview' },
-  { label: 'Budgets', path: '/app/budgeting/budgets' },
-  { label: 'Categories', path: '/app/budgeting/categories' },
-] as const;
+import { BudgetsPage } from './BudgetsPage';
 
 export function BudgetingPage() {
-  const location = useLocation();
   const currentBusiness = useBusinessStore((s) => s.currentBusiness);
   const { canManage, isLoading } = useCanManagePayroll(currentBusiness?.id);
   const { tier } = useSubscriptionLimits();
@@ -65,31 +59,14 @@ export function BudgetingPage() {
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-3">
-        <h1 className="flex-1 text-sm font-semibold text-slate-800 dark:text-slate-100 leading-none">
-          Budgeting
-        </h1>
+    <div className="space-y-3">
+      <div>
+        <h1 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Budgeting</h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          All budgets for {currentBusiness.name}. Open one to see its monthly items and projections.
+        </p>
       </div>
-      <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-700">
-        {TABS.map((tab) => {
-          const isActive = location.pathname.startsWith(tab.path);
-          return (
-            <Link
-              key={tab.path}
-              to={tab.path}
-              className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors no-underline ${
-                isActive
-                  ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </div>
-      <Outlet />
+      <BudgetsPage />
     </div>
   );
 }

@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LuArrowLeft, LuDownload, LuExternalLink, LuTrash2 } from 'react-icons/lu';
+import { LuArrowLeft, LuDownload, LuTrash2 } from 'react-icons/lu';
 import AppPageHeader from '@/components/elements/AppPageHeader';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
 import { BudgetBalancesCard } from '@/components/elements/BudgetBalancesCard';
-import {
-  BudgetItemEditorModal,
-  type BudgetItemSaveInput,
-} from '@/components/modals/BudgetItemEditorModal';
 import { useBudgetStore } from '@/stores/data/BudgetStore';
 import { formatCurrency } from '@/utils/currency';
 import { exportBudgetVarianceCsv } from '@/utils/budgetCsv';
@@ -32,14 +28,12 @@ export function BudgetDetailPage() {
   const currentBalances = useBudgetStore((s) => s.currentBalances);
   const currentLines = useBudgetStore((s) => s.currentLines);
   const variance = useBudgetStore((s) => s.variance);
-  const projectRollup = useBudgetStore((s) => s.projectRollup);
   const loading = useBudgetStore((s) => s.loading);
   const loadingVariance = useBudgetStore((s) => s.loadingVariance);
   const saving = useBudgetStore((s) => s.saving);
   const error = useBudgetStore((s) => s.error);
   const fetchFull = useBudgetStore((s) => s.fetchFull);
   const fetchVariance = useBudgetStore((s) => s.fetchVariance);
-  const fetchProjectRollup = useBudgetStore((s) => s.fetchProjectRollup);
   const deleteBudget = useBudgetStore((s) => s.deleteBudget);
   const createCategory = useBudgetStore((s) => s.createCategory);
   const saveLines = useBudgetStore((s) => s.saveLines);
@@ -47,8 +41,6 @@ export function BudgetDetailPage() {
   const [view, setView] = useState<'monthly' | 'yearly'>('yearly');
   const [mode, setMode] = useState<'ytd' | 'annual'>('ytd');
   const [selectedMonth, setSelectedMonth] = useState('');
-  const [itemEditorOpen, setItemEditorOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<BudgetVarianceLine | null>(null);
 
   const budgetType = currentBudget
     ? budgetPeriodType(currentBudget.periodStart, currentBudget.periodEnd)
@@ -66,8 +58,7 @@ export function BudgetDetailPage() {
   useEffect(() => {
     if (!Number.isFinite(budgetId)) return;
     void fetchFull(budgetId).catch(() => undefined);
-    void fetchProjectRollup(budgetId);
-  }, [budgetId, fetchFull, fetchProjectRollup]);
+  }, [budgetId, fetchFull]);
 
   useEffect(() => {
     if (!Number.isFinite(budgetId)) return;
@@ -102,28 +93,13 @@ export function BudgetDetailPage() {
     try {
       await deleteBudget(currentBudget.id);
       toast.success('Budget deleted');
-      navigate('/app/budgeting/budgets');
+      navigate('/app/budgeting');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not delete the budget');
     }
   }
 
-  function openAddItem() {
-    setEditingItem(null);
-    setItemEditorOpen(true);
-  }
-
-  function openEditItem(line: BudgetVarianceLine) {
-    setEditingItem(line);
-    setItemEditorOpen(true);
-  }
-
-  function closeItemEditor() {
-    setItemEditorOpen(false);
-    setEditingItem(null);
-  }
-
-  const editorMonth = selectedMonth || variance?.months[0] || '';
+  const activeMonth = selectedMonth || variance?.months[0] || '';
 
   function currentLineSpecs() {
     return currentLines.map((line) => ({
@@ -140,66 +116,68 @@ export function BudgetDetailPage() {
     });
   }
 
-  async function handleSaveItem(input: BudgetItemSaveInput) {
-    if (!editorMonth) {
-      toast.error('Choose a month first');
-      return;
-    }
-    const amountText = input.amount.trim();
-    const amount = amountText === '' ? null : Number(amountText);
+  async function handleUpdateAmount(line: BudgetVarianceLine, value: string) {
+    if (!activeMonth) return;
+    const trimmed = value.trim();
+    const amount = trimmed === '' ? null : Number(trimmed);
     if (amount != null && (!Number.isFinite(amount) || amount < 0)) {
       toast.error('Enter a valid amount');
-      return;
+      throw new Error('Invalid amount');
     }
 
     try {
-      const lines = currentLineSpecs();
-      if (editingItem) {
-        const next = lines.filter(
-          (line) => !(line.categoryId === editingItem.categoryId && line.periodMonth === editorMonth),
-        );
-        if (amount != null) {
-          next.push({ categoryId: editingItem.categoryId, periodMonth: editorMonth, amount });
-        }
-        await saveLines(budgetId, next);
-      } else {
-        if (!input.name.trim()) {
-          toast.error('Give the item a name');
-          return;
-        }
-        const category = await createCategory({
-          name: input.name.trim(),
-          kind: input.section === 'income' ? 'income' : 'expense',
-          section: input.section,
-          source: 'manual',
-          sourceKey: '',
-          sortOrder: 500,
-        });
-        await saveLines(budgetId, [
-          ...lines,
-          { categoryId: category.id, periodMonth: editorMonth, amount: amount ?? 0 },
-        ]);
+      const lines = currentLineSpecs().filter(
+        (item) => !(item.categoryId === line.categoryId && item.periodMonth === activeMonth),
+      );
+      if (amount != null) {
+        lines.push({ categoryId: line.categoryId, periodMonth: activeMonth, amount });
       }
+      await saveLines(budgetId, lines);
       await refreshAfterItemChange();
-      toast.success(editingItem ? 'Budget item updated' : 'Budget item added');
-      closeItemEditor();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save the budget item');
+      toast.error(err instanceof Error ? err.message : 'Could not update the amount');
+      throw err;
     }
   }
 
-  async function handleRemoveItem() {
-    if (!editingItem || !editorMonth) return;
+  async function handleAddItem(input: {
+    name: string;
+    section: 'income' | 'expense';
+    amount: string;
+  }) {
+    if (!activeMonth) {
+      toast.error('Choose a month first');
+      return;
+    }
+    if (!input.name.trim()) {
+      toast.error('Give the item a name');
+      throw new Error('Missing name');
+    }
+    const trimmed = input.amount.trim();
+    const amount = trimmed === '' ? 0 : Number(trimmed);
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast.error('Enter a valid amount');
+      throw new Error('Invalid amount');
+    }
+
     try {
-      const next = currentLineSpecs().filter(
-        (line) => !(line.categoryId === editingItem.categoryId && line.periodMonth === editorMonth),
-      );
-      await saveLines(budgetId, next);
+      const category = await createCategory({
+        name: input.name.trim(),
+        kind: input.section === 'income' ? 'income' : 'expense',
+        section: input.section,
+        source: 'manual',
+        sourceKey: '',
+        sortOrder: 500,
+      });
+      await saveLines(budgetId, [
+        ...currentLineSpecs(),
+        { categoryId: category.id, periodMonth: activeMonth, amount },
+      ]);
       await refreshAfterItemChange();
-      toast.success('Item removed from this month');
-      closeItemEditor();
+      toast.success('Budget item added');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not remove the budget item');
+      toast.error(err instanceof Error ? err.message : 'Could not add the item');
+      throw err;
     }
   }
 
@@ -216,7 +194,7 @@ export function BudgetDetailPage() {
       <div className="space-y-3 text-sm text-slate-600 dark:text-slate-400">
         <p>Budget not found or you do not have access.</p>
         {error ? <p className="text-red-600 dark:text-red-400">{error}</p> : null}
-        <Link to="/app/budgeting/budgets" className="text-indigo-600 no-underline dark:text-indigo-400">
+        <Link to="/app/budgeting" className="text-indigo-600 no-underline dark:text-indigo-400">
           Back to budgets
         </Link>
       </div>
@@ -229,7 +207,7 @@ export function BudgetDetailPage() {
         title={currentBudget.name}
         subtitle={`${currentBudget.periodStart} – ${currentBudget.periodEnd} · ${currentBudget.currency} · ${isMonthlyBudget ? 'Monthly budget' : 'Yearly budget'}`}
         showBackButton
-        onBackClick={() => navigate('/app/budgeting/budgets')}
+        onBackClick={() => navigate('/app/budgeting')}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {!isMonthlyBudget ? (
@@ -312,8 +290,8 @@ export function BudgetDetailPage() {
             onMonthChange={setSelectedMonth}
             isMonthlyBudget={isMonthlyBudget}
             balances={currentBalances}
-            onEditLine={openEditItem}
-            onAddItem={openAddItem}
+            onUpdateAmount={handleUpdateAmount}
+            onAddItem={handleAddItem}
           />
         ) : (
           <>
@@ -397,76 +375,12 @@ export function BudgetDetailPage() {
         <BudgetBalancesCard balances={currentBalances} currency={currency} />
       ) : null}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Project budgets</h2>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Read-only roll-up of the budget amount/hours already set on project pages. Full project
-          cost roll-up is a follow-up.
-        </p>
-        {projectRollup.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No projects for this business.</p>
-        ) : (
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-slate-500 dark:text-slate-400">
-                  <th className="px-2 py-1.5 text-left font-medium">Project</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Budget amount</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Budget hours</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Billable hours</th>
-                  <th className="px-2 py-1.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {projectRollup.map((project) => (
-                  <tr key={project.id} className="border-t border-slate-100 dark:border-slate-700/60">
-                    <td className="px-2 py-1.5 text-slate-800 dark:text-slate-100">{project.name}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                      {project.budgetAmount == null ? '—' : formatCurrency(project.budgetAmount, currency)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                      {project.budgetHours == null ? '—' : project.budgetHours}
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                      {(project.billableMinutes / 60).toFixed(1)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right">
-                      <Link
-                        to={`/app/companies/${project.companyId}/projects/${project.id}`}
-                        className="inline-flex items-center gap-1 text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
-                      >
-                        Open <LuExternalLink className="h-3 w-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <LuArrowLeft className="h-3.5 w-3.5" />
-        <Link to="/app/budgeting/budgets" className="no-underline hover:text-slate-700 dark:hover:text-slate-200">
+        <Link to="/app/budgeting" className="no-underline hover:text-slate-700 dark:hover:text-slate-200">
           Back to all budgets
         </Link>
       </div>
-
-      <BudgetItemEditorModal
-        isOpen={itemEditorOpen}
-        mode={editingItem ? 'edit' : 'new'}
-        categoryName={editingItem?.name}
-        section={editingItem?.section}
-        month={editorMonth}
-        initialAmount={
-          editingItem ? String(editingItem.budgetByMonth[editorMonth] ?? '') : ''
-        }
-        saving={saving}
-        onClose={closeItemEditor}
-        onSave={handleSaveItem}
-        onRemove={editingItem ? handleRemoveItem : undefined}
-      />
     </div>
   );
 }
