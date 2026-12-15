@@ -26,6 +26,7 @@
     "@mui/icons-material": "^6.3.0",
     "@mui/material": "^6.3.0",
     "@mui/x-date-pickers": "^7.25.0",
+    "@sentry/react": "^11.27.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
