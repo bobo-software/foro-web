@@ -22,7 +22,7 @@ interface QuotationFormProps {
   quotationId?: number;
   initialCompanyId?: number;
   initialProjectId?: number;
-  onSuccess?: () => void;
+  onSuccess?: (createdId?: number, mode?: 'full' | 'draft') => void;
   onCancel?: () => void;
 }
 
@@ -339,20 +339,47 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
     setFormData((prev) => ({ ...prev, project_id: undefined }));
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!formData.quotation_number || !formData.customer_name) {
-      setError('Quotation number and company are required');
-      return;
-    }
-    const submittableRows = lineRows.filter((r) => r.description && r.quantity > 0);
-    const availability = computeStockAvailability(submittableRows, stockItems);
-    if (hasInsufficientStock(availability)) {
-      const message = formatInsufficientStockMessage(availability);
+  const handleCreateProject = useCallback(async (name: string) => {
+    const companyId = formData.company_id ?? selectedCompany?.id;
+    if (companyId == null) {
+      const message = 'Select a company before creating a project';
       setError(message);
       toast.error(message);
       return;
+    }
+    try {
+      const created = await useProjectStore.getState().createProject(companyId, name);
+      setProjects((prev) => [...prev.filter((p) => p.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedProject(created);
+      setFormData((prev) => ({ ...prev, project_id: created.id }));
+    } catch (err: unknown) {
+      logger.error('Failed to create project:', err);
+      const message = err instanceof Error ? err.message : 'Failed to create project';
+      setError(message);
+      toast.error(message);
+    }
+  }, [formData.company_id, selectedCompany]);
+
+  const saveQuotation = async (mode: 'full' | 'draft') => {
+    setError(null);
+    const isDraft = mode === 'draft';
+    if (!formData.quotation_number || !formData.customer_name) {
+      setError(
+        isDraft
+          ? 'Company is required to save a draft'
+          : 'Quotation number and company are required'
+      );
+      return;
+    }
+    const submittableRows = lineRows.filter((r) => r.description && r.quantity > 0);
+    if (!isDraft) {
+      const availability = computeStockAvailability(submittableRows, stockItems);
+      if (hasInsufficientStock(availability)) {
+        const message = formatInsufficientStockMessage(availability);
+        setError(message);
+        toast.error(message);
+        return;
+      }
     }
     const items: QuotationLineInput[] = submittableRows
       .map((r) => ({
@@ -368,23 +395,29 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
     const businessId = useBusinessStore.getState().currentBusiness?.id;
     const payload: CreateQuotationDto = {
       ...formData,
+      status: isDraft ? 'draft' : formData.status,
       discount_percent: globalDiscountPercent || 0,
       ...(businessId != null && { business_id: businessId }),
       items: items.length ? items : undefined,
     };
     try {
       setLoading(true);
-      await useQuotationStore.getState().saveQuotationWithLines({
+      const savedId = await useQuotationStore.getState().saveQuotationWithLines({
         quotationId,
         payload,
         lines: items,
       });
-      onSuccess?.();
+      onSuccess?.(savedId ?? quotationId, mode);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save quotation');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveQuotation('full');
   };
 
   // Shared input + label styles aligned with the app design system
@@ -541,6 +574,8 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
                       valueAccessor="id"
                       onSelect={handleProjectSelect}
                       onClear={handleProjectClear}
+                      onCreate={(name) => handleCreateProject(name)}
+                      createLabel="Create new project"
                       disabled={!selectedCompany}
                       placeholder="Search project…"
                     />
@@ -747,6 +782,16 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
               className="w-full px-4 py-1.5 text-sm font-medium rounded-lg transition-colors sm:w-auto border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Cancel
+            </button>
+          )}
+          {(!quotationId || formData.status === 'draft') && (
+            <button
+              type="button"
+              onClick={() => void saveQuotation('draft')}
+              disabled={loading}
+              className="w-full px-4 py-1.5 text-sm font-medium rounded-lg transition-colors sm:w-auto border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Save draft
             </button>
           )}
           <button

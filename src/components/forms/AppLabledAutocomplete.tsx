@@ -16,6 +16,10 @@ interface AppAutocompleteProps<T extends object> {
   className?: string;
   placeholder?: string;
   onChange?: (displayValue: string) => void;
+  /** When provided, offers to create a new option from the typed text if it doesn't match an existing one. */
+  onCreate?: (name: string) => void | Promise<void>;
+  /** Label prefix for the create option (e.g. "Create new project"). */
+  createLabel?: string;
 }
 
 function AppLabledAutocomplete<T extends object>({
@@ -33,10 +37,13 @@ function AppLabledAutocomplete<T extends object>({
   className = '',
   placeholder,
   onChange,
+  onCreate,
+  createLabel = 'Create',
 }: AppAutocompleteProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [filteredOptions, setFilteredOptions] = useState<T[]>(options);
+  const [creating, setCreating] = useState(false);
   const [, setSelectedOption] = useState<T | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputId = label.toLowerCase().replace(/\s+/g, '-');
@@ -111,6 +118,23 @@ function AppLabledAutocomplete<T extends object>({
     setIsOpen(true);
   };
 
+  const trimmedSearch = searchText.trim();
+  const hasExactMatch = options.some(
+    (opt) => String(getField(opt, accessor)).trim().toLowerCase() === trimmedSearch.toLowerCase(),
+  );
+  const showCreate = Boolean(onCreate) && trimmedSearch.length > 0 && !hasExactMatch;
+
+  const handleCreate = async () => {
+    if (!onCreate || !trimmedSearch || creating) return;
+    setCreating(true);
+    try {
+      await onCreate(trimmedSearch);
+      setIsOpen(false);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <div className={`flex flex-col gap-1.5 ${className}`} ref={wrapperRef}>
       <label
@@ -157,7 +181,7 @@ function AppLabledAutocomplete<T extends object>({
           )}
         </div>
 
-        {isOpen && filteredOptions.length > 0 && (
+        {isOpen && (filteredOptions.length > 0 || showCreate) && (
           <div className="absolute z-[500] w-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg shadow-lg max-h-60 overflow-auto">
             {filteredOptions.map((item, index) => (
               <button
@@ -169,6 +193,16 @@ function AppLabledAutocomplete<T extends object>({
                 {String(getField(item, accessor))}
               </button>
             ))}
+            {showCreate && (
+              <button
+                onClick={() => void handleCreate()}
+                disabled={creating}
+                className="w-full px-3 py-2 text-left text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 focus:bg-indigo-50 dark:focus:bg-indigo-900/30 focus:outline-none border-t border-slate-100 dark:border-slate-700 disabled:opacity-60"
+                type="button"
+              >
+                {creating ? 'Creating…' : `${createLabel}: “${trimmedSearch}”`}
+              </button>
+            )}
           </div>
         )}
       </div>

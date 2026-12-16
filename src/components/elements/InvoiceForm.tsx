@@ -31,7 +31,7 @@ interface InvoiceFormProps {
   standaloneCreditNote?: boolean;
   initialCompanyId?: number;
   initialProjectId?: number;
-  onSuccess?: (createdId?: number) => void;
+  onSuccess?: (createdId?: number, mode?: 'full' | 'draft') => void;
   onCancel?: () => void;
 }
 
@@ -572,15 +572,40 @@ export function InvoiceForm({
     setFormData((prev) => ({ ...prev, project_id: undefined }));
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateProject = useCallback(async (name: string) => {
+    const companyId = formData.company_id ?? selectedCompany?.id;
+    if (companyId == null) {
+      const message = 'Select a company before creating a project';
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    try {
+      const created = await useProjectStore.getState().createProject(companyId, name);
+      setProjects((prev) => [...prev.filter((p) => p.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedProject(created);
+      setFormData((prev) => ({ ...prev, project_id: created.id }));
+    } catch (err: unknown) {
+      logger.error('Failed to create project:', err);
+      const message = err instanceof Error ? err.message : 'Failed to create project';
+      setError(message);
+      toast.error(message);
+    }
+  }, [formData.company_id, selectedCompany]);
+
+  const saveInvoice = async (mode: 'full' | 'draft') => {
     setError(null);
+    const isDraft = mode === 'draft';
     if (!formData.invoice_number || !formData.customer_name) {
-      setError('Invoice number and company are required');
+      setError(
+        isDraft
+          ? 'Company is required to save a draft'
+          : 'Invoice number and company are required'
+      );
       return;
     }
     const submittableRows = lineRows.filter((r) => r.description && r.quantity > 0);
-    if (formData.document_kind !== 'credit_note') {
+    if (!isDraft && formData.document_kind !== 'credit_note') {
       const baseline = invoiceId ? baselineQuantities : {};
       const availability = computeStockAvailability(submittableRows, stockItems, baseline);
       if (hasInsufficientStock(availability)) {
@@ -592,7 +617,7 @@ export function InvoiceForm({
     }
     const businessId = useBusinessStore.getState().currentBusiness?.id;
     const isNewInvoice = !invoiceId && (formData.document_kind ?? 'invoice') !== 'credit_note';
-    if (isNewInvoice && limits.invoices != null && businessId != null) {
+    if (!isDraft && isNewInvoice && limits.invoices != null && businessId != null) {
       const monthPrefix = new Date().toISOString().slice(0, 7);
       try {
         const existing = await InvoiceService.findAll({ where: { business_id: businessId } });
@@ -622,6 +647,7 @@ export function InvoiceForm({
       }));
     const payload: CreateInvoiceDto = {
       ...formData,
+      status: isDraft ? 'draft' : formData.status,
       document_kind: formData.document_kind ?? 'invoice',
       credited_invoice_id:
         formData.document_kind === 'credit_note' ? formData.credited_invoice_id ?? null : null,
@@ -633,16 +659,21 @@ export function InvoiceForm({
       setLoading(true);
       if (invoiceId) {
         await useInvoiceStore.getState().saveInvoiceWithLines(invoiceId, payload, items);
-        onSuccess?.();
+        onSuccess?.(invoiceId, mode);
       } else {
         const newId = await useInvoiceStore.getState().createInvoiceWithLines(payload, items);
-        onSuccess?.(newId);
+        onSuccess?.(newId, mode);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save invoice');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveInvoice('full');
   };
 
   const groupClass = 'flex flex-col';
@@ -759,6 +790,8 @@ export function InvoiceForm({
                     valueAccessor="id"
                     onSelect={handleProjectSelect}
                     onClear={handleProjectClear}
+                    onCreate={(name) => handleCreateProject(name)}
+                    createLabel="Create new project"
                     disabled={!selectedCompany}
                     placeholder={selectedCompany ? 'Search project or leave empty…' : 'Select company first'}
                   />
@@ -889,6 +922,14 @@ export function InvoiceForm({
               Cancel
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => void saveInvoice('draft')}
+            disabled={loading}
+            className="w-full px-4 py-1.5 text-sm font-medium rounded-md transition-colors sm:w-auto border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            Save draft
+          </button>
           <button
             type="submit"
             disabled={loading}

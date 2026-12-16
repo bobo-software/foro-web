@@ -19,7 +19,13 @@ export function QuotationFormPage() {
       quotationId={quotationId}
       initialCompanyId={initialCompanyId}
       initialProjectId={initialProjectId}
-      onSuccess={() => navigate(companyBackPath)}
+      onSuccess={(createdId, mode) => {
+        if (mode === 'draft' && createdId != null) {
+          navigate(`/app/quotations/${createdId}/edit${fromCompany ? `?from_company=${fromCompany}` : ''}`);
+          return;
+        }
+        navigate(companyBackPath);
+      }}
       onCancel={() => navigate(-1)}
     />
   );

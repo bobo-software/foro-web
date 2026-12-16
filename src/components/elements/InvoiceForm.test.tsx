@@ -12,6 +12,9 @@ const hoisted = vi.hoisted(() => ({
   },
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  createInvoiceWithLines: vi.fn(),
+  saveInvoiceWithLines: vi.fn(),
+  createProject: vi.fn(),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -57,6 +60,7 @@ vi.mock('../../stores/data/ProjectStore', () => ({
   useProjectStore: {
     getState: () => ({
       fetchProjectsForCompany: hoisted.fetchProjects,
+      createProject: hoisted.createProject,
     }),
   },
 }));
@@ -68,15 +72,18 @@ vi.mock('../../stores/data/InvoiceStore', () => ({
       peekNextCreditNoteNumber: () => Promise.resolve('CN-NEXT'),
       peekNextOrderNumber: () => Promise.resolve('IN-test-20260810'),
       fetchInvoiceWithItems: vi.fn(),
-      saveInvoiceWithLines: vi.fn(),
-      createInvoiceWithLines: vi.fn(),
+      saveInvoiceWithLines: hoisted.saveInvoiceWithLines,
+      createInvoiceWithLines: hoisted.createInvoiceWithLines,
     }),
   },
 }));
 
 vi.mock('../../stores/data/BusinessStore', () => ({
-  useBusinessStore: (sel: (s: { currentBusiness: { id: number; name: string } | null }) => unknown) =>
-    sel(hoisted.businessState),
+  useBusinessStore: Object.assign(
+    (sel: (s: { currentBusiness: { id: number; name: string } | null }) => unknown) =>
+      sel(hoisted.businessState),
+    { getState: () => hoisted.businessState },
+  ),
 }));
 
 describe('InvoiceForm billable time summary', () => {
@@ -85,6 +92,10 @@ describe('InvoiceForm billable time summary', () => {
     hoisted.fetchProjects.mockReset();
     hoisted.toastSuccess.mockReset();
     hoisted.toastError.mockReset();
+    hoisted.createInvoiceWithLines.mockReset();
+    hoisted.saveInvoiceWithLines.mockReset();
+    hoisted.createProject.mockReset();
+    hoisted.createInvoiceWithLines.mockResolvedValue(101);
     hoisted.businessState.currentBusiness = { id: 7, name: 'Biz' };
     hoisted.fetchProjects.mockResolvedValue([
       { id: 99, company_id: 10, name: 'Project 99', business_id: 7 },
@@ -182,5 +193,42 @@ describe('InvoiceForm billable time summary', () => {
     });
 
     expect(screen.getByText(/Billable time — Project 99/i)).toBeInTheDocument();
+  });
+
+  it('requires a company before saving a draft', async () => {
+    const user = userEvent.setup();
+    render(<InvoiceForm onCancel={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: /save draft/i }));
+
+    expect(await screen.findByText(/company is required to save a draft/i)).toBeInTheDocument();
+    expect(hoisted.createInvoiceWithLines).not.toHaveBeenCalled();
+  });
+
+  it('saves a draft with a company and no line items', async () => {
+    const user = userEvent.setup();
+    render(<InvoiceForm initialCompanyId={10} onCancel={() => {}} />);
+    await screen.findByDisplayValue('Acme Co');
+
+    await user.click(screen.getByRole('button', { name: /save draft/i }));
+
+    await waitFor(() => expect(hoisted.createInvoiceWithLines).toHaveBeenCalled());
+    const [header, lines] = hoisted.createInvoiceWithLines.mock.calls[0];
+    expect(header.status).toBe('draft');
+    expect(header.customer_name).toBe('Acme Co');
+    expect(lines).toEqual([]);
+  });
+
+  it('offers to create a project from the project picker', async () => {
+    const user = userEvent.setup();
+    hoisted.createProject.mockResolvedValue({ id: 55, company_id: 10, name: 'New Project' });
+    render(<InvoiceForm initialCompanyId={10} onCancel={() => {}} />);
+
+    const projectInput = await screen.findByPlaceholderText('Search project or leave empty…');
+    await user.click(projectInput);
+    await user.type(projectInput, 'New Project');
+    await user.click(await screen.findByRole('button', { name: /create new project/i }));
+
+    await waitFor(() => expect(hoisted.createProject).toHaveBeenCalledWith(10, 'New Project'));
   });
 });

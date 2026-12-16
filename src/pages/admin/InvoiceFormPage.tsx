@@ -23,8 +23,12 @@ export function InvoiceFormPage() {
       standaloneCreditNote={standaloneCreditNote}
       initialCompanyId={initialCompanyId}
       initialProjectId={initialProjectId}
-      onSuccess={(createdId) => {
-        if (createdId != null) {
+      onSuccess={(createdId, mode) => {
+        if (mode === 'draft' && createdId != null) {
+          navigate(`/app/invoices/${createdId}/edit${fromCompany ? `?from_company=${fromCompany}` : ''}`);
+          return;
+        }
+        if (invoiceId == null && createdId != null) {
           navigate(`/app/invoices/${createdId}${fromCompany ? `?from_company=${fromCompany}` : ''}`);
         } else {
           navigate(-1);

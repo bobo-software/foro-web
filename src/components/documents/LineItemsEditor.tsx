@@ -3,7 +3,7 @@
  * Provides single-row edit mode, qty/hrs toggle, catalogue search, and compact view rows.
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, type KeyboardEvent } from 'react';
 import type { Item } from '../../types/item';
 import AppLabledAutocomplete from '../forms/AppLabledAutocomplete';
 import { formatCurrency } from '../../utils/currency';
@@ -70,6 +70,29 @@ export function LineItemsEditor({
     onChange([...rows, { id, description: '', quantity: 1, unit_price: 0, discountPercent: 0, unit_type: 'qty' }]);
     setActiveLineId(id);
   }, [rows, onChange]);
+
+  /** Keep the current line as-is and open a fresh one directly below it. */
+  const addLineAfter = useCallback((id: string) => {
+    const newId = crypto.randomUUID?.() ?? `line-${Date.now()}`;
+    const index = rows.findIndex((r) => r.id === id);
+    const next = [...rows];
+    next.splice(index < 0 ? next.length : index + 1, 0, {
+      id: newId,
+      description: '',
+      quantity: 1,
+      unit_price: 0,
+      discountPercent: 0,
+      unit_type: 'qty',
+    });
+    onChange(next);
+    setActiveLineId(newId);
+  }, [rows, onChange]);
+
+  const handleLineKeyDown = useCallback((id: string) => (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    addLineAfter(id);
+  }, [addLineAfter]);
 
   const removeLine = useCallback((id: string) => {
     onChange(rows.filter((r) => r.id !== id));
@@ -143,6 +166,7 @@ export function LineItemsEditor({
                               type="text"
                               value={row.description}
                               onChange={(e) => updateLine(row.id, { description: e.target.value })}
+                              onKeyDown={handleLineKeyDown(row.id)}
                               className={inputClass}
                               placeholder="Item description"
                               autoFocus
@@ -152,22 +176,6 @@ export function LineItemsEditor({
                         <div className={`${groupClass} md:col-span-2`}>
                           <label className={labelClass}>{row.unit_type === 'hrs' ? 'Hrs' : 'Qty'}</label>
                           <div className="flex gap-1">
-                            <input
-                              type="number"
-                              min={row.unit_type === 'hrs' ? 0.01 : 1}
-                              step={row.unit_type === 'hrs' ? '0.01' : '1'}
-                              value={row.quantity === 0 ? '' : row.quantity}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                if (row.unit_type === 'hrs') {
-                                  const n = parseFloat(raw);
-                                  updateLine(row.id, { quantity: Number.isFinite(n) ? n : 0 });
-                                } else {
-                                  updateLine(row.id, { quantity: parseInt(raw, 10) || 0 });
-                                }
-                              }}
-                              className={`${inputClass} flex-1`}
-                            />
                             <div className="flex rounded-md overflow-hidden border border-gray-300 dark:border-gray-600 text-xs font-medium shrink-0">
                               <button
                                 type="button"
@@ -184,6 +192,23 @@ export function LineItemsEditor({
                                 Hrs
                               </button>
                             </div>
+                            <input
+                              type="number"
+                              min={row.unit_type === 'hrs' ? 0.01 : 1}
+                              step={row.unit_type === 'hrs' ? '0.01' : '1'}
+                              value={row.quantity === 0 ? '' : row.quantity}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (row.unit_type === 'hrs') {
+                                  const n = parseFloat(raw);
+                                  updateLine(row.id, { quantity: Number.isFinite(n) ? n : 0 });
+                                } else {
+                                  updateLine(row.id, { quantity: parseInt(raw, 10) || 0 });
+                                }
+                              }}
+                              onKeyDown={handleLineKeyDown(row.id)}
+                              className={`${inputClass} flex-1 min-w-0`}
+                            />
                           </div>
                           {row.itemId != null && (() => {
                             const entry = availability.get(row.itemId);
@@ -206,6 +231,7 @@ export function LineItemsEditor({
                             min={0}
                             value={row.unit_price || ''}
                             onChange={(e) => updateLine(row.id, { unit_price: parseFloat(e.target.value) || 0 })}
+                            onKeyDown={handleLineKeyDown(row.id)}
                             className={inputClass}
                           />
                         </div>
@@ -218,6 +244,7 @@ export function LineItemsEditor({
                             max={100}
                             value={row.discountPercent || ''}
                             onChange={(e) => updateLine(row.id, { discountPercent: parseFloat(e.target.value) || 0 })}
+                            onKeyDown={handleLineKeyDown(row.id)}
                             className={inputClass}
                           />
                         </div>
@@ -248,6 +275,9 @@ export function LineItemsEditor({
                           </button>
                         </div>
                       </div>
+                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        Press <kbd className="rounded border border-gray-300 dark:border-gray-600 px-1 py-0.5 text-[11px] font-sans">Enter</kbd> to save this line and add a new one below.
+                      </p>
                     </td>
                   </tr>
                 ) : (
