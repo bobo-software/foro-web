@@ -84,10 +84,10 @@ describe('InvoiceStore.createInvoiceWithLines', () => {
     expect(hoisted.insertMany).not.toHaveBeenCalled();
   });
 
-  it('never sends status with a normal form save', async () => {
+  it('sends the chosen status with a form save', async () => {
     await useInvoiceStore.getState().saveInvoiceWithLines(42, { ...header, status: 'sent' }, lines);
 
-    expect(hoisted.update).toHaveBeenCalledWith(42, expect.not.objectContaining({ status: 'sent' }));
+    expect(hoisted.update).toHaveBeenCalledWith(42, expect.objectContaining({ status: 'sent' }));
   });
 
   it('replaces the cached row after cancelling', async () => {

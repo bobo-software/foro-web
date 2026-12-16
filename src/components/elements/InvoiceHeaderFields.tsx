@@ -17,9 +17,22 @@ const DELIVERY_OPTIONS = [
   { value: 'deliver', label: 'Deliver' },
 ];
 
+const INVOICE_STATUS_OPTIONS = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+const CREDIT_NOTE_STATUS_OPTIONS = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
 interface InvoiceHeaderFieldsProps {
   isCreditNote: boolean;
-  formData: Pick<CreateInvoiceDto, 'invoice_number' | 'order_number' | 'currency' | 'issue_date' | 'due_date' | 'terms' | 'delivery_conditions'>;
+  formData: Pick<CreateInvoiceDto, 'invoice_number' | 'order_number' | 'currency' | 'issue_date' | 'due_date' | 'status' | 'terms' | 'delivery_conditions'>;
   onChange: (field: keyof CreateInvoiceDto, value: unknown) => void;
 }
 
@@ -59,6 +72,12 @@ export function InvoiceHeaderFields({ isCreditNote, formData, onChange }: Invoic
         value={formData.due_date}
         onChange={(e) => onChange('due_date', e.target.value)}
         required
+      />
+      <AppLabeledSelectInput
+        label="Status"
+        value={formData.status}
+        onChange={(e) => onChange('status', e.target.value)}
+        options={isCreditNote ? CREDIT_NOTE_STATUS_OPTIONS : INVOICE_STATUS_OPTIONS}
       />
       <AppLabeledSelectInput
         label="Terms"

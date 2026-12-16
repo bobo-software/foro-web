@@ -187,7 +187,7 @@ export class InvoiceService {
    * Update an invoice (line items are managed separately via InvoiceItemService)
    */
   static async update(id: number, data: Partial<CreateInvoiceDto>): Promise<{ rowCount: number }> {
-    const { items: _items, status: _status, ...invoiceRow } = data;
+    const { items: _items, ...invoiceRow } = data;
     const response = await foroApiClient.put<ApiInvoiceRow>(`${BASE}/${id}`, toApiBody(invoiceRow));
     return { rowCount: response.data ? 1 : 0 };
   }

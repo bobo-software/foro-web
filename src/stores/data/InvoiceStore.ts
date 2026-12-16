@@ -142,9 +142,9 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
   },
 
   saveInvoiceWithLines: async (invoiceId, header, lines) => {
-    const { items: _drop, status: _status, ...row } = header;
-    // Replace lines before the header. The header save never moves the lifecycle;
-    // the send/cancel/mark-paid actions do that explicitly.
+    const { items: _drop, ...row } = header;
+    // Replace lines before the header while the invoice is still a draft, then save
+    // the header (including any status change chosen on the form) last.
     await InvoiceItemService.deleteByInvoiceId(invoiceId);
     if (lines.length) await InvoiceItemService.insertMany(invoiceId, lines);
     await InvoiceService.update(invoiceId, row);
