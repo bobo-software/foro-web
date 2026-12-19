@@ -1,6 +1,6 @@
 server {
     listen ${PORT};
-    server_name foro.bobosoftware.co.za;
+    server_name foro.co.za;
 
     root /usr/share/nginx/html;
     index index.html;
