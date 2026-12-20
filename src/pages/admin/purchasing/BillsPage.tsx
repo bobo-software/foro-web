@@ -276,7 +276,7 @@ export function BillsPage() {
         render: (row) =>
           row.id != null ? (
             <Link
-              to={`/app/purchasing/bills/record-expense?supplierId=${row.id}`}
+              to={`/app/finance/bills/record-expense?supplierId=${row.id}`}
               className="text-xs font-medium text-indigo-600 dark:text-indigo-400 no-underline"
               onClick={(e) => e.stopPropagation()}
             >
@@ -326,7 +326,7 @@ export function BillsPage() {
             </TableToolbarStart>
             <TableToolbarEnd>
               <TableCount count={filteredBills.length} noun="bill" loading={loading} />
-              <TableCreateButton to="/app/purchasing/bills/record-expense" label="Record supplier bill" />
+              <TableCreateButton to="/app/finance/bills/record-expense" label="Record supplier bill" />
             </TableToolbarEnd>
           </>
         }

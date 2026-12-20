@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { LuLandmark } from 'react-icons/lu';
 import AppText from '@/components/text/AppText';
 import { useCanManagePayroll } from '@/hooks/useBusinessRole';
+import { useSubscriptionLimits } from '@/hooks';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useBusinessTaxStore } from '@/stores/data/BusinessTaxStore';
 import { localIsoDate, nextProvisionalPayment, taxYearLabel } from '@/utils/businessTax';
@@ -13,14 +14,16 @@ import { formatCalendarDate } from '@/utils/recurrence';
 export function DashboardTaxTile() {
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const { canManage } = useCanManagePayroll(businessId);
+  const { tier } = useSubscriptionLimits();
+  const enabled = canManage && tier !== 'free';
   const estimate = useBusinessTaxStore((s) => s.estimate);
   const fetchEstimate = useBusinessTaxStore((s) => s.fetchEstimate);
 
   useEffect(() => {
-    if (canManage && businessId != null) void fetchEstimate();
-  }, [canManage, businessId, fetchEstimate]);
+    if (enabled && businessId != null) void fetchEstimate();
+  }, [enabled, businessId, fetchEstimate]);
 
-  if (!canManage) return null;
+  if (!enabled) return null;
 
   const current = estimate?.business_id === businessId ? estimate : null;
   const fullYear = current ? (current.projected ?? current.actual) : null;

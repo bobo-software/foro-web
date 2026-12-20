@@ -1,27 +1,44 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MaterialReactTable, type MRT_ColumnDef, type MRT_Row } from 'material-react-table';
-import { LuFilter } from 'react-icons/lu';
+import { useSearchParams } from 'react-router-dom';
+import {
+  AppDataTable,
+  type AppDataTableColumn,
+} from '@/components/elements/AppDataTable';
+import {
+  TableCount,
+  TableCreateButton,
+  TableSearchInput,
+  TableToolbarEnd,
+  TableToolbarStart,
+  matchesSearch,
+} from '@/components/elements/AppTableToolbar';
 import type { Payment } from '../../types/payment';
 import { PAYMENT_METHODS } from '../../types/payment';
 import PaymentService from '../../services/paymentService';
 import StorageService from '../../services/storageService';
-import MRTThemeProvider from '../providers/MRTThemeProvider';
 import { formatCurrency } from '../../utils/currency';
+import { toCalendarDate } from '../../utils/recurrence';
 import { useBusinessStore } from '../../stores/data/BusinessStore';
 
 function formatDate(dateString: string) {
-  return new Date(dateString).toLocaleDateString();
+  const date = toCalendarDate(dateString);
+  if (!date) return dateString;
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { timeZone: 'UTC' });
+}
+
+function paymentMethodLabel(value: string | undefined) {
+  const method = PAYMENT_METHODS.find((item) => item.value === value);
+  return method?.label ?? value ?? '—';
 }
 
 export function PaymentList() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const projectIdParam = searchParams.get('project_id');
   const projectId = projectIdParam ? Number(projectIdParam) : undefined;
@@ -48,10 +65,8 @@ export function PaymentList() {
   }, [businessId, projectId]);
 
   useEffect(() => {
-    fetchPayments();
+    void fetchPayments();
   }, [fetchPayments]);
-
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const handleViewProof = useCallback(async (payment: Payment) => {
     if (!payment.attachment_url || payment.id == null) return;
@@ -66,154 +81,107 @@ export function PaymentList() {
     }
   }, []);
 
-  const handleDelete = useCallback(async (row: MRT_Row<Payment>) => {
-    const id = row.original.id;
-    if (!id) return;
-    if (!window.confirm('Delete this payment? This cannot be undone.')) return;
-    setDeletingId(id);
-    try {
-      await PaymentService.delete(id);
-      await fetchPayments();
-    } catch {
-      setError('Failed to delete payment');
-    } finally {
-      setDeletingId(null);
-    }
-  }, [fetchPayments]);
+  const filteredPayments = useMemo(
+    () =>
+      payments.filter((payment) =>
+        matchesSearch(search, [
+          payment.customer_name,
+          payment.reference,
+          payment.currency,
+          paymentMethodLabel(payment.payment_method),
+          formatDate(payment.date),
+        ]),
+      ),
+    [payments, search],
+  );
 
-  const getPaymentMethodLabel = (value: string | undefined) => {
-    const m = PAYMENT_METHODS.find((x) => x.value === value);
-    return m?.label ?? value ?? '—';
-  };
-
-  const filteredPayments = useMemo(() => {
-    if (!search.trim()) return payments;
-    const q = search.trim().toLowerCase();
-    return payments.filter(
-      (p) =>
-        p.customer_name?.toLowerCase().includes(q) ||
-        p.reference?.toLowerCase().includes(q) ||
-        p.currency?.toLowerCase().includes(q) ||
-        getPaymentMethodLabel(p.payment_method).toLowerCase().includes(q)
-    );
-  }, [payments, search]);
-
-  const columns = useMemo<MRT_ColumnDef<Payment>[]>(
+  const columns = useMemo<AppDataTableColumn<Payment>[]>(
     () => [
-      { accessorKey: 'customer_name', header: 'Company', enableColumnFilter: true },
       {
-        accessorKey: 'amount',
+        id: 'customer',
+        header: 'Company',
+        cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
+        render: (row) => row.customer_name,
+      },
+      {
+        id: 'amount',
         header: 'Amount',
-        Cell: ({ cell, row }) => formatCurrency(Number(cell.getValue()), row.original.currency),
-        enableColumnFilter: false,
+        align: 'right',
+        cellClassName: 'font-medium text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap',
+        render: (row) => formatCurrency(Number(row.amount), row.currency),
       },
-      { accessorKey: 'currency', header: 'Currency', enableColumnFilter: true },
       {
-        accessorKey: 'date',
+        id: 'currency',
+        header: 'Currency',
+        cellClassName: 'text-slate-600 dark:text-slate-300',
+        render: (row) => row.currency ?? '—',
+      },
+      {
+        id: 'date',
         header: 'Date',
-        Cell: ({ cell }) => formatDate(String(cell.getValue())),
-        enableColumnFilter: false,
+        cellClassName: 'text-slate-600 dark:text-slate-300 whitespace-nowrap',
+        render: (row) => formatDate(row.date),
       },
       {
-        accessorKey: 'payment_method',
+        id: 'method',
         header: 'Method',
-        Cell: ({ cell }) => getPaymentMethodLabel(String(cell.getValue() ?? '')),
-        enableColumnFilter: true,
+        cellClassName: 'text-slate-600 dark:text-slate-300',
+        render: (row) => paymentMethodLabel(row.payment_method),
       },
-      { accessorKey: 'reference', header: 'Reference', enableColumnFilter: true },
       {
-        accessorKey: 'attachment_url',
+        id: 'reference',
+        header: 'Reference',
+        cellClassName: 'text-slate-500 dark:text-slate-400 max-w-xs truncate',
+        render: (row) => row.reference?.trim() || '—',
+      },
+      {
+        id: 'proof',
         header: 'Proof',
-        enableColumnFilter: false,
-        Cell: ({ row }) =>
-          row.original.attachment_url ? (
+        render: (row) =>
+          row.attachment_url ? (
             <button
               type="button"
-              onClick={() => handleViewProof(row.original)}
-              disabled={downloadingId === row.original.id}
-              className="text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 underline disabled:opacity-50"
+              onClick={() => void handleViewProof(row)}
+              disabled={downloadingId === row.id}
+              className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 underline disabled:opacity-50"
             >
-              {downloadingId === row.original.id ? 'Opening…' : 'View'}
+              {downloadingId === row.id ? 'Opening…' : 'View'}
             </button>
           ) : (
             <span className="text-slate-300 dark:text-slate-600">—</span>
           ),
       },
     ],
-    [handleViewProof, downloadingId]
+    [downloadingId, handleViewProof],
   );
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Payments</h1>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 text-center text-slate-500 dark:text-slate-400">
-          Loading payments…
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Payments</h1>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 flex-1 sm:min-w-[200px]">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
-            <LuFilter size={18} />
-          </span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search payments…"
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            aria-label="Search payments"
-          />
-        </div>
-        <Link
-          to="/app/payments/create"
-          className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white no-underline hover:bg-indigo-500"
-        >
-          + Record payment
-        </Link>
-      </div>
-      <MRTThemeProvider>
-        <MaterialReactTable
-          columns={columns}
-          data={filteredPayments}
-          state={{ showAlertBanner: !!error }}
-          muiToolbarAlertBannerProps={error ? { color: 'error', children: error } : undefined}
-          enableTopToolbar={false}
-          enableColumnFilters={false}
-          enableGlobalFilter={false}
-          enableColumnOrdering={false}
-          enableColumnResizing={false}
-          enableRowActions
-          positionActionsColumn="last"
-          displayColumnDefOptions={{ 'mrt-row-actions': { header: '' } }}
-          renderRowActions={({ row }) => (
-            <div className="flex gap-1">
-              <button
-                onClick={() => navigate(`/app/payments/${row.original.id}/edit`)}
-                className="p-1 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded"
-                title="Edit"
-              >
-                ✎
-              </button>
-              <button
-                onClick={() => handleDelete(row)}
-                disabled={deletingId === row.original.id}
-                className="p-1 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 rounded disabled:opacity-40"
-                title="Delete"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          initialState={{ density: 'compact' }}
-        />
-      </MRTThemeProvider>
-    </div>
+    <AppDataTable<Payment>
+      toolbar={
+          <>
+            <TableToolbarStart>
+              <TableSearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search customer, reference, method…"
+                ariaLabel="Search payments"
+              />
+            </TableToolbarStart>
+            <TableToolbarEnd>
+              <TableCount count={filteredPayments.length} noun="payment" loading={loading} />
+              <TableCreateButton to="/app/finance/payments/create" label="Record payment" />
+            </TableToolbarEnd>
+          </>
+        }
+        columns={columns}
+        data={filteredPayments}
+        getRowKey={(row, index) => row.id ?? `payment-${index}`}
+        loading={loading}
+        error={error}
+      emptyMessage={search.trim() ? 'No payments match your search.' : 'No payments yet.'}
+      pageSize={20}
+    />
   );
 }
+
+export default PaymentList;

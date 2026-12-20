@@ -189,7 +189,7 @@ export function SupplierEditTab({ supplier, onSupplierUpdate }: SupplierTabProps
       await removeSupplier(supplier.id);
       toast.success('Supplier deleted');
       setShowDeleteModal(false);
-      navigate('/app/purchasing/suppliers', { replace: true });
+      navigate('/app/companies/suppliers', { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete supplier');
     } finally {

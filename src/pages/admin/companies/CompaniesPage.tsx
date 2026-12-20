@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LuFilter, LuUsers } from 'react-icons/lu';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
-import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
+import {
+  TableCount,
+  TableCreateButton,
+  TableFilterSelect,
+  TableSearchInput,
+  TableToolbarEnd,
+  TableToolbarStart,
+} from '@/components/elements/AppTableToolbar';
 import { CompanyLogo } from '@/components/elements/CompanyLogo';
 import useAuthStore from '@/stores/data/AuthStore';
 import { useCompanyStore } from '@/stores/data/CompanyStore';
@@ -104,76 +110,15 @@ export function CompaniesPage() {
     });
   }, [companies, search, typeFilter]);
 
-  const companiesEmptyMessage = search.trim() ? 'No companies match your search.' : 'No companies yet.';
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="">
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Companies</h1>
-          <p className="text-slate-500 dark:text-slate-400">
-            {isSuperAdmin ? 'Every company on Foro.' : 'Manage your companies'}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 text-center text-slate-500 dark:text-slate-400">
-          Loading companies…
-        </div>
-      </div>
-    );
-  }
+  const companiesEmptyMessage = search.trim() ? 'No clients match your search.' : 'No clients yet.';
 
   return (
     <div className="space-y-4">
-      <div className="">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Companies</h1>
+      <div>
+        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Clients</h1>
         <p className="text-slate-500 dark:text-slate-400">
-          {isSuperAdmin ? 'Every company on Foro.' : 'Manage your companies'}
+          {isSuperAdmin ? 'Every client company on Foro.' : 'Manage your clients'}
         </p>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="w-48 shrink-0">
-          <AppLabeledSelectInput
-            label="Type"
-            labelHidden
-            value={typeFilter}
-            options={[
-              { value: 'all', label: 'All types' },
-              { value: 'customer', label: 'Customers' },
-              { value: 'supplier', label: 'Suppliers' },
-              { value: 'both', label: 'Both' },
-            ]}
-            onChange={(e) => setTypeFilter(e.target.value as 'all' | CompanyType)}
-          />
-        </div>
-        <div className="relative min-w-0 flex-1">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
-            <LuFilter size={18} />
-          </span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search companies…"
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            aria-label="Search companies"
-          />
-        </div>
-        {!isSuperAdmin && atCompanyLimit ? (
-          <Link
-            to="/app/billing"
-            title={`${tier === 'free' ? 'Free' : tier} plan is limited to ${limits.companies} companies — upgrade to add more`}
-            className="shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 no-underline hover:bg-slate-300 dark:hover:bg-slate-600"
-          >
-            Limit reached — upgrade
-          </Link>
-        ) : (
-          <Link
-            to="/app/companies/create"
-            className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white no-underline hover:bg-indigo-500"
-          >
-            + Add company
-          </Link>
-        )}
       </div>
       {!isSuperAdmin && (
         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -182,10 +127,46 @@ export function CompaniesPage() {
       )}
 
       <AppDataTable<Company>
-        title="Companies"
-        titleIcon={<LuUsers />}
+        toolbar={
+          <>
+            <TableToolbarStart>
+              <TableSearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search clients…"
+                ariaLabel="Search clients"
+              />
+              <TableFilterSelect
+                value={typeFilter}
+                onChange={(value) => setTypeFilter(value as 'all' | CompanyType)}
+                options={[
+                  { value: 'all', label: 'All types' },
+                  { value: 'customer', label: 'Customers' },
+                  { value: 'supplier', label: 'Suppliers' },
+                  { value: 'both', label: 'Both' },
+                ]}
+                ariaLabel="Filter clients by type"
+              />
+            </TableToolbarStart>
+            <TableToolbarEnd>
+              <TableCount count={filteredCompanies.length} noun="client" loading={loading} />
+              {!isSuperAdmin && atCompanyLimit ? (
+                <Link
+                  to="/app/billing"
+                  title={`${tier === 'free' ? 'Free' : tier} plan is limited to ${limits.companies} companies — upgrade to add more`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 no-underline hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+                >
+                  Limit reached — upgrade
+                </Link>
+              ) : (
+                <TableCreateButton to="/app/companies/create" label="Add client" />
+              )}
+            </TableToolbarEnd>
+          </>
+        }
         columns={companyColumns}
         data={filteredCompanies}
+        loading={loading}
         getRowKey={(row, index) => row.id ?? `company-${index}`}
         onRowClick={(c) => {
           if (c.id != null) navigate(`/app/companies/${c.id}`);

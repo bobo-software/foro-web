@@ -113,7 +113,7 @@ export function SupplierDetailPage() {
     return (
       <div className="space-y-4">
         <p className="text-red-600 dark:text-red-400">{error ?? 'Supplier not found.'}</p>
-        <Link to="/app/purchasing/suppliers" className="text-indigo-600 dark:text-indigo-400 hover:underline no-underline">
+        <Link to="/app/companies/suppliers" className="text-indigo-600 dark:text-indigo-400 hover:underline no-underline">
           Back to suppliers
         </Link>
       </div>

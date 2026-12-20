@@ -48,7 +48,7 @@ const iconVariants: Variants = {
 
 export function FeaturesSection() {
   return (
-    <section className="max-w-6xl mx-auto w-full mt-32 sm:mt-40">
+    <section id="features" className="max-w-6xl mx-auto w-full mt-32 sm:mt-40 scroll-mt-24">
       <Reveal className="text-center mb-14">
         <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-3">
           Everything in one place

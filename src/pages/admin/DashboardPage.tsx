@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AppText from '@/components/text/AppText';
 import { AppModal } from '@/components/modals/AppModal';
 import { RecentInvoicesTable } from '@/components/elements/RecentInvoicesTable';
+import { AssistantAskCard } from '@/components/assistant/AssistantAskCard';
 import useAuthStore from '@/stores/data/AuthStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useCompanyStore } from '@/stores/data/CompanyStore';
@@ -113,7 +114,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     label: 'New Payment',
     icon: <LuWallet size={15} />,
-    buildPath: () => '/app/payments/create',
+    buildPath: () => '/app/finance/payments/create',
     accentCls: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-900/40',
   },
 ];
@@ -442,6 +443,10 @@ export function DashboardPage() {
         error={recentError}
         showViewLink={!isSuperAdmin}
       />
+
+      {!isSuperAdmin && businessId != null && (
+        <AssistantAskCard businessId={Number(businessId)} surface="dashboard" />
+      )}
     </div>
   );
 }

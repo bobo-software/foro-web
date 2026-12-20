@@ -15,6 +15,7 @@ import {
   CompanyQuotationsTab,
   CompanyInvoicesTab,
   CompanyPaymentsTab,
+  CompanyProjectsTab,
   CompanyStatementsTab,
   CompanyEditTab,
   CompanyContactsTab,
@@ -31,6 +32,7 @@ type TabId =
   | 'quotations'
   | 'invoices'
   | 'payments'
+  | 'projects'
   | 'statements'
   | 'received-quotations'
   | 'received-invoices'
@@ -157,6 +159,7 @@ export function CompanyDetailPage() {
       { id: 'quotations' as TabId, label: 'Quotations' },
       { id: 'invoices' as TabId, label: 'Invoices' },
       { id: 'payments' as TabId, label: 'Payments' },
+      { id: 'projects' as TabId, label: 'Projects' },
       { id: 'statements' as TabId, label: 'Statements' },
       // Linked Foro businesses can send you documents too — shown read-only.
       ...(company?.linked_business_id != null
@@ -205,6 +208,9 @@ export function CompanyDetailPage() {
     payments,
     docsLoading,
     onCompanyUpdate: handleCompanyUpdate,
+    onProjectsChange: async () => {
+      if (company.id != null) await loadProjects(company.id);
+    },
   };
 
   return (
@@ -256,12 +262,6 @@ export function CompanyDetailPage() {
               </option>
             ))}
           </select>
-          <Link
-            to={`/app/companies/${company.id}/projects`}
-            className="px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 no-underline transition-colors"
-          >
-            Manage
-          </Link>
         </div>
       </div>
 
@@ -272,6 +272,7 @@ export function CompanyDetailPage() {
         <CompanyInvoicesTab {...tabProps} onRefresh={() => setDocsRefreshTick((t) => t + 1)} />
       )}
       {activeTab === 'payments' && <CompanyPaymentsTab {...tabProps} onRefresh={() => setDocsRefreshTick((t) => t + 1)} />}
+      {activeTab === 'projects' && <CompanyProjectsTab {...tabProps} />}
       {activeTab === 'statements' && <CompanyStatementsTab {...tabProps} />}
       {activeTab === 'received-quotations' && <CompanyReceivedTab company={company} kind="quotations" />}
       {activeTab === 'received-invoices' && <CompanyReceivedTab company={company} kind="invoices" />}

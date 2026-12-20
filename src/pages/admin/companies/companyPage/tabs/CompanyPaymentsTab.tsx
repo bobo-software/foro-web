@@ -87,7 +87,7 @@ export function CompanyPaymentsTab({
             <button
               type="button"
               onClick={() =>
-                navigate(`/app/payments/${p.id}/edit?from_company=${company.id}`)
+                navigate(`/app/finance/payments/${p.id}/edit?from_company=${company.id}`)
               }
               className="p-1 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded"
               title="Edit"
@@ -115,7 +115,7 @@ export function CompanyPaymentsTab({
       <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
         <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Payments ({payments.length})</h2>
         <Link
-          to={`/app/payments/create?company_id=${company.id}&company=${encodeURIComponent(company.name)}${projectQuery}&from_company=${company.id}`}
+          to={`/app/finance/payments/create?company_id=${company.id}&company=${encodeURIComponent(company.name)}${projectQuery}&from_company=${company.id}`}
           className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white no-underline hover:bg-indigo-500"
         >
           Record payment

@@ -46,7 +46,7 @@ export function ExpenseFormPage() {
         if (cancelled) return;
         if (!row) {
           toast.error('Expense not found');
-          navigate('/app/purchasing/expenses');
+          navigate('/app/finance/expenses');
           return;
         }
         setCategory(row.category);
@@ -60,7 +60,7 @@ export function ExpenseFormPage() {
       .catch((err) => {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : 'Failed to load expense');
-          navigate('/app/purchasing/expenses');
+          navigate('/app/finance/expenses');
         }
       })
       .finally(() => {
@@ -112,7 +112,7 @@ export function ExpenseFormPage() {
         await createExpense(payload);
         toast.success('Expense recorded');
       }
-      navigate('/app/purchasing/expenses');
+      navigate('/app/finance/expenses');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to save expense');
     } finally {

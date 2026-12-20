@@ -27,7 +27,7 @@ function Detail({ label, value }: { label: string; value: string | null }) {
 
 /**
  * Finds a business that already uses Foro by its exact email and adds it as one of
- * your companies, linked back to it — no retyping. The copy stays read-only while linked.
+ * your clients, linked back to it — no retyping. The copy stays read-only while linked.
  */
 export function ImportFromForoPanel({ businessId, canAddCompany, onInviteByEmail }: ImportFromForoPanelProps) {
   const navigate = useNavigate();
@@ -82,7 +82,7 @@ export function ImportFromForoPanel({ businessId, canAddCompany, onInviteByEmail
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Import a business already on Foro</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Enter their business or login email. We'll pull in their logo, details, address, banking and owner contact, and link the
-            company to yours so it stays accurate. More linked features are coming soon.
+            client to yours so it stays accurate. More linked features are coming soon.
           </p>
         </div>
 

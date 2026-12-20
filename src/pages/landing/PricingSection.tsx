@@ -27,6 +27,10 @@ export function PricingSection() {
           Simple, transparent pricing
         </h2>
         <p className="text-lg text-slate-600 dark:text-slate-400">Start free. Upgrade as you grow.</p>
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+          Every plan includes the AI Assistant — chat with your books, scan receipts &amp; invoices and
+          dictate prompts. Monthly message, document-scan and voice allowances grow as you upgrade.
+        </p>
 
         <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-1">
           {(['monthly', 'yearly'] as const).map((period) => {

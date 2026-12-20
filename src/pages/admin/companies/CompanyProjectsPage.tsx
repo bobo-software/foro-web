@@ -222,7 +222,7 @@ export function CompanyProjectsPage() {
             Create Quotation
           </Link>
           <Link
-            to={`/app/payments/create?${queryString}&company=${encodeURIComponent(company.name)}`}
+            to={`/app/finance/payments/create?${queryString}&company=${encodeURIComponent(company.name)}`}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white no-underline hover:bg-indigo-500"
           >
             Record Payment

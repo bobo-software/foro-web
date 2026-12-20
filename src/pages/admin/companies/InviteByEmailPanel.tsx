@@ -15,8 +15,8 @@ interface InviteByEmailPanelProps {
 
 const STEPS = [
   'They get an email with a link — no account needed.',
-  'They enter their own company details.',
-  "You're added to each other's companies automatically.",
+  'They enter their own details.',
+  "They're added to your clients automatically.",
   'They can create a login to see the quotations and invoices you send.',
 ];
 
@@ -51,7 +51,7 @@ export function InviteByEmailPanel({ businessId, canAddCompany, initialEmail = '
           <div>
             <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Invite them to add their details</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              For companies that aren't on Foro yet. We'll email them a link to fill in their own details, so you don't
+              For clients that aren't on Foro yet. We'll email them a link to fill in their own details, so you don't
               have to retype anything.
             </p>
           </div>
@@ -93,7 +93,7 @@ export function InviteByEmailPanel({ businessId, canAddCompany, initialEmail = '
 
           {sentTo && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
-              Invite sent to <strong className="break-all">{sentTo}</strong>. They'll appear in your companies as soon
+              Invite sent to <strong className="break-all">{sentTo}</strong>. They'll appear in your clients as soon
               as they add their details — we'll notify you. Sending again to the same email replaces the old link.
             </div>
           )}

@@ -205,13 +205,13 @@ export function SupplierFormPage() {
         await saveBanking(Number(id));
         await fetchSuppliers();
         toast.success('Supplier updated');
-        navigate(`/app/purchasing/suppliers/${id}`);
+        navigate(`/app/companies/suppliers/${id}`);
       } else {
         const created = await SupplierService.create({ ...payload, business_id: businessId! });
         if (created.id) await saveBanking(created.id);
         await fetchSuppliers();
         toast.success('Supplier created');
-        navigate(`/app/purchasing/suppliers/${created.id}`);
+        navigate(`/app/companies/suppliers/${created.id}`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : `Failed to ${isEditMode ? 'update' : 'create'} supplier`);
@@ -356,7 +356,7 @@ export function SupplierFormPage() {
             {saving ? 'Saving…' : isEditMode ? 'Save changes' : 'Add supplier'}
           </button>
           <Link
-            to={isEditMode ? `/app/purchasing/suppliers/${id}` : '/app/purchasing/suppliers'}
+            to={isEditMode ? `/app/companies/suppliers/${id}` : '/app/companies/suppliers'}
             className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 no-underline hover:bg-slate-50 dark:hover:bg-slate-700"
           >
             Cancel

@@ -3,20 +3,40 @@ import type { Plugin } from 'vite'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { buildRobotsTxt, buildSitemapXml, normalizeSiteOrigin } from './src/utils/seo'
 
-/** Prefix OG/Twitter image URLs so WhatsApp and similar crawlers get an absolute https URL. */
-function siteOriginHtmlPlugin(origin: string): Plugin {
-  const trimmed = origin.replace(/\/$/, '')
+/**
+ * Replaces the public-origin placeholder in index.html and serves generated
+ * robots.txt + sitemap.xml (dev middleware and build assets) for the configured site origin.
+ */
+function seoPlugin(rawOrigin: string): Plugin {
+  const origin = normalizeSiteOrigin(rawOrigin)
+  const robots = buildRobotsTxt(origin)
+  const sitemap = buildSitemapXml(origin)
   return {
-    name: 'site-origin-html',
+    name: 'foro-seo',
     transformIndexHtml(html) {
-      if (!trimmed) return html
-      return html
-        .replaceAll('content="/og-image.png"', `content="${trimmed}/og-image.png"`)
-        .replace(
-          '<meta property="og:type" content="website" />',
-          `<meta property="og:type" content="website" />\n    <meta property="og:url" content="${trimmed}/" />`,
-        )
+      return html.replaceAll('__SITE_ORIGIN__', origin)
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (pathname === '/robots.txt') {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+          res.end(robots)
+          return
+        }
+        if (pathname === '/sitemap.xml') {
+          res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+          res.end(sitemap)
+          return
+        }
+        next()
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots })
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap })
     },
   }
 }
@@ -40,7 +60,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
-      siteOriginHtmlPlugin(env.VITE_SITE_URL || process.env.VITE_SITE_URL || ''),
+      seoPlugin(env.VITE_SITE_URL || process.env.VITE_SITE_URL || ''),
       tailwindcss(),
       react({
         babel: {

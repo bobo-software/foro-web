@@ -18,6 +18,7 @@ export interface CompanyTabProps {
   payments: Payment[];
   docsLoading: boolean;
   onCompanyUpdate?: (company: Company) => void;
+  onProjectsChange?: () => Promise<void> | void;
 }
 
 export const BUSINESS_TYPE_LABELS: Record<string, string> = {

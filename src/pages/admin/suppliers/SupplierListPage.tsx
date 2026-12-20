@@ -4,6 +4,7 @@ import { AppDataTable, type AppDataTableColumn } from '@/components/elements/App
 import { TableCount, TableSearchInput, TableCreateButton, TableToolbarEnd, TableToolbarStart, matchesSearch } from '@/components/elements/AppTableToolbar';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
+import useAuthStore from '@/stores/data/AuthStore';
 import type { Supplier } from '@/types/supplier';
 import { SUPPLIER_COST_TYPE_OPTIONS } from '@/types/supplier';
 import { formatCalendarDate } from '@/utils/recurrence';
@@ -67,6 +68,7 @@ export function SupplierListPage() {
   const navigate = useNavigate();
   const { suppliers, loading, error, fetchSuppliers } = useSupplierStore();
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
+  const isSuperAdmin = useAuthStore((s) => s.sessionUser?.isSuperAdmin);
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -82,8 +84,20 @@ export function SupplierListPage() {
   const emptyMessage = search.trim() ? 'No suppliers match your search.' : 'No suppliers yet.';
 
   return (
-    <AppDataTable<Supplier>
-      toolbar={
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Suppliers</h1>
+        <p className="text-slate-500 dark:text-slate-400">
+          Manage your suppliers, purchase orders and bills.
+        </p>
+      </div>
+      {!isSuperAdmin && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Suppliers don't count toward your client limit on your plan.
+        </p>
+      )}
+      <AppDataTable<Supplier>
+        toolbar={
         <>
           <TableToolbarStart>
             <TableSearchInput
@@ -95,7 +109,7 @@ export function SupplierListPage() {
           </TableToolbarStart>
           <TableToolbarEnd>
             <TableCount count={filteredSuppliers.length} noun="supplier" loading={loading} />
-            <TableCreateButton to="/app/purchasing/suppliers/create" label="New supplier" />
+            <TableCreateButton to="/app/companies/suppliers/create" label="New supplier" />
           </TableToolbarEnd>
         </>
       }
@@ -103,14 +117,15 @@ export function SupplierListPage() {
       data={filteredSuppliers}
       getRowKey={(row, index) => row.id ?? `supplier-${index}`}
       onRowClick={(s) => {
-        if (s.id != null) navigate(`/app/purchasing/suppliers/${s.id}`);
+        if (s.id != null) navigate(`/app/companies/suppliers/${s.id}`);
       }}
       loading={loading}
       error={error}
-      emptyMessage={emptyMessage}
-      pageSize={20}
-      pageSizeOptions={[10, 20, 50]}
-    />
+        emptyMessage={emptyMessage}
+        pageSize={20}
+        pageSizeOptions={[10, 20, 50]}
+      />
+    </div>
   );
 }
 

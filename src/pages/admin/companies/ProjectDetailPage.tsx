@@ -868,7 +868,7 @@ export function ProjectDetailPage() {
       <div className="space-y-4">
         <p className="text-red-600 dark:text-red-400">{error ?? 'Not found.'}</p>
         <Link
-          to={Number.isFinite(companyId) ? `/app/companies/${companyId}/projects` : '/app/companies'}
+          to={Number.isFinite(companyId) ? `/app/companies/${companyId}?tab=projects` : '/app/companies'}
           className="text-indigo-600 dark:text-indigo-400 hover:underline no-underline"
         >
           Back to projects
@@ -885,7 +885,7 @@ export function ProjectDetailPage() {
         </p>
         <button
           type="button"
-          onClick={() => navigate(`/app/companies/${company.id}/projects`)}
+          onClick={() => navigate(`/app/companies/${company.id}?tab=projects`)}
           className="text-indigo-600 dark:text-indigo-400 hover:underline"
         >
           Back to projects
@@ -902,7 +902,7 @@ export function ProjectDetailPage() {
         showBackButton
         buttonText="Back"
         showButton
-        onBackClick={() => navigate(`/app/companies/${company.id}/projects`)}
+        onBackClick={() => navigate(`/app/companies/${company.id}?tab=projects`)}
       />
 
       {/* ── Page tab bar ── */}

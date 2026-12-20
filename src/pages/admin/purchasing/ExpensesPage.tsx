@@ -104,7 +104,7 @@ export function ExpensesPage() {
           </TableToolbarStart>
           <TableToolbarEnd>
             <TableCount count={filteredExpenses.length} noun="expense" loading={loading} />
-            <TableCreateButton to="/app/purchasing/expenses/create" label="Record expense" />
+            <TableCreateButton to="/app/finance/expenses/create" label="Record expense" />
           </TableToolbarEnd>
         </>
       }
@@ -115,7 +115,7 @@ export function ExpensesPage() {
       error={error}
       emptyMessage={search.trim() || category !== 'all' ? 'No expenses match your filters.' : 'No cash expenses yet.'}
       onRowClick={(row) => {
-        if (row.id != null) navigate(`/app/purchasing/expenses/${row.id}/edit`);
+        if (row.id != null) navigate(`/app/finance/expenses/${row.id}/edit`);
       }}
       pageSize={20}
       pageSizeOptions={[10, 20, 50]}

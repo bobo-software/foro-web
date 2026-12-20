@@ -481,12 +481,12 @@ export function CompanyFormPage() {
           payload.contact_person || payload.email || payload.phone
         );
         toast.success(
-          seededPrimaryContact ? 'Company created (primary contact added)' : 'Company created'
+          seededPrimaryContact ? 'Client added (primary contact added)' : 'Client added'
         );
         navigate('/app/companies');
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : `Failed to ${isEditMode ? 'update' : 'create'} company`);
+      toast.error(err instanceof Error ? err.message : isEditMode ? 'Failed to update company' : 'Failed to add client');
     } finally {
       setSaving(false);
     }
@@ -512,10 +512,10 @@ export function CompanyFormPage() {
           to={isEditMode ? `/app/companies/${id}` : '/app/companies'}
           className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 no-underline"
         >
-          ← {isEditMode ? 'Back to company' : 'Back to companies'}
+          ← {isEditMode ? 'Back to company' : 'Back to clients'}
         </Link>
         <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-          {isEditMode ? 'Edit company' : 'Create New company'}
+          {isEditMode ? 'Edit company' : 'Add client'}
         </h1>
       </div>
       {!isEditMode && (
@@ -560,7 +560,7 @@ export function CompanyFormPage() {
       )}
       {hasNoBusiness && !isEditMode && (
         <div className="mt-6 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-800 dark:text-amber-200">
-          Add your business first before creating companies.{' '}
+          Add your business first before adding clients.{' '}
           <Link to="/onboard" className="font-medium text-amber-900 dark:text-amber-100 underline hover:no-underline">
             Add business
           </Link>
@@ -591,12 +591,12 @@ export function CompanyFormPage() {
           {/* Company & Contact */}
           <section className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Company & Contact
+              {isEditMode ? 'Company & Contact' : 'Client & Contact'}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <AppInputLabeled
-                  label="Company name *"
+                  label={isEditMode ? 'Company name *' : 'Client name *'}
                   type="text"
                   required
                   value={form.name}
@@ -686,7 +686,7 @@ export function CompanyFormPage() {
             ) : isEditMode ? (
               'Save changes'
             ) : (
-              'Create company'
+              'Add client'
             )}
           </button>
           <Link

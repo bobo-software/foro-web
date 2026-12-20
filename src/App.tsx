@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider } from './components/auth/AuthProvider';
 import { ProtectedRoute } from './components/elements/ProtectedRoute';
 import { RequireSuperAdmin } from './components/elements/RequireSuperAdmin';
 import { SubscriptionGate } from './components/elements/SubscriptionGate';
+import { BronzeTierGate } from './components/elements/BronzeTierGate';
 import { ErrorBoundary } from './components/error/ErrorBoundary';
+import { ScrollToTop } from './components/ScrollToTop';
 import { RouteLoadingFallback } from './components/error/RouteLoadingFallback';
 import { useAuthSync } from './hooks/useAuthSync';
 import { useTokenRefresh } from './hooks/useTokenRefresh';
@@ -24,6 +26,8 @@ const VerifyOtp = lazy(() => import('@pages/auth/VerifyOtp').then((m) => ({ defa
 const ForgotPassword = lazy(() => import('@pages/auth/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
 const VerifyForgotPasswordOtp = lazy(() => import('@pages/auth/VerifyForgotPasswordOtp').then((m) => ({ default: m.VerifyForgotPasswordOtp })));
 const ResetPassword = lazy(() => import('@pages/auth/ResetPassword').then((m) => ({ default: m.ResetPassword })));
+const PrivacyPolicy = lazy(() => import('@pages/legal/PrivacyPolicy').then((m) => ({ default: m.PrivacyPolicy })));
+const TermsOfService = lazy(() => import('@pages/legal/TermsOfService').then((m) => ({ default: m.TermsOfService })));
 const Onboard = lazy(() => import('@pages/admin/Onboard').then((m) => ({ default: m.Onboard })));
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((m) => ({ default: m.AppLayout })));
 const DashboardPage = lazy(() => import('@pages/admin/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -52,7 +56,7 @@ const DocumentsTrashPage = lazy(() => import('@pages/admin/DocumentsTrashPage').
 const SigningDocumentList = lazy(() => import('@pages/admin/signing/SigningDocumentList').then((m) => ({ default: m.SigningDocumentList })));
 const SigningDocumentFormPage = lazy(() => import('@pages/admin/signing/SigningDocumentFormPage').then((m) => ({ default: m.SigningDocumentFormPage })));
 const SigningDocumentDetailPage = lazy(() => import('@pages/admin/signing/SigningDocumentDetailPage').then((m) => ({ default: m.SigningDocumentDetailPage })));
-const PurchasingPage = lazy(() => import('@pages/admin/purchasing/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
+const FinancePage = lazy(() => import('@pages/admin/finance/FinancePage').then((m) => ({ default: m.FinancePage })));
 const PaymentsSummaryPage = lazy(() => import('@pages/admin/purchasing/PaymentsSummaryPage').then((m) => ({ default: m.PaymentsSummaryPage })));
 const PurchaseOrderListPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderListPage').then((m) => ({ default: m.PurchaseOrderListPage })));
 const PurchaseOrderFormPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderFormPage').then((m) => ({ default: m.PurchaseOrderFormPage })));
@@ -105,6 +109,7 @@ const PreferencesSettingsTab = lazy(() => import('@pages/admin/settings/tabs').t
 const TeamSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.TeamSettingsTab })));
 const ConnectionsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.ConnectionsSettingsTab })));
 const BillingPage = lazy(() => import('@/pages/admin/billing/BillingPage').then((m) => ({ default: m.BillingPage })));
+const AssistantPage = lazy(() => import('@/pages/admin/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const PaymentSuccess = lazy(() => import('@pages/payment/PaymentSuccess').then((m) => ({ default: m.PaymentSuccess })));
 const PaymentCancel = lazy(() => import('@pages/payment/PaymentCancel').then((m) => ({ default: m.PaymentCancel })));
 const InviteAccept = lazy(() => import('@pages/team/InviteAccept').then((m) => ({ default: m.InviteAccept })));
@@ -117,6 +122,40 @@ const StatementPortalViewPage = lazy(() => import('@pages/statements/StatementPo
 const StatementPortalInvoiceViewPage = lazy(() => import('@pages/statements/StatementPortalInvoiceViewPage').then((m) => ({ default: m.StatementPortalInvoiceViewPage })));
 const RequestLogsPage = lazy(() => import('@pages/superadmin/RequestLogsPage').then((m) => ({ default: m.RequestLogsPage })));
 const KnownCompaniesPage = lazy(() => import('@pages/superadmin/KnownCompaniesPage').then((m) => ({ default: m.KnownCompaniesPage })));
+const AssistantMetricsPage = lazy(() => import('@pages/superadmin/AssistantMetricsPage').then((m) => ({ default: m.AssistantMetricsPage })));
+
+/**
+ * Redirects legacy Payments / Purchasing URLs to the unified Finance section,
+ * preserving sub-paths (create/edit/detail) and query strings.
+ */
+function LegacyFinanceRedirect() {
+  const location = useLocation();
+  let target = location.pathname;
+  if (target === '/app/purchasing' || target === '/app/purchasing/') {
+    target = '/app/finance/summary';
+  } else if (target.startsWith('/app/purchasing/')) {
+    target = `/app/finance/${target.slice('/app/purchasing/'.length)}`;
+  } else if (target === '/app/purchasing/suppliers' || target.startsWith('/app/purchasing/suppliers/')) {
+    target = `/app/companies/suppliers${target.slice('/app/purchasing/suppliers'.length)}`;
+  } else if (target === '/app/payments' || target === '/app/payments/') {
+    target = '/app/finance/payments';
+  } else if (target.startsWith('/app/payments/')) {
+    target = `/app/finance/payments/${target.slice('/app/payments/'.length)}`;
+  }
+  return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
+}
+
+/**
+ * Redirects the old Finance-owned supplier URLs to the Companies → Suppliers section,
+ * preserving sub-paths and query strings.
+ */
+function LegacySupplierRedirect() {
+  const location = useLocation();
+  const suffix = location.pathname.startsWith('/app/finance/suppliers/')
+    ? location.pathname.slice('/app/finance/suppliers'.length)
+    : '';
+  return <Navigate to={`/app/companies/suppliers${suffix}${location.search}${location.hash}`} replace />;
+}
 
 /**
  * Auth and WebSocket hooks wrapper component
@@ -184,6 +223,7 @@ function App() {
     <ErrorBoundary>
       <AuthProvider verifyOnMount={true}>
         <AuthHooks />
+        <ScrollToTop />
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             {/* Public routes */}
@@ -194,6 +234,8 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password/verify" element={<VerifyForgotPasswordOtp />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="/superadmin/request-logs" element={<Navigate to="/app/request-logs" replace />} />
             <Route path="/superadmin/known-companies" element={<Navigate to="/app/known-companies" replace />} />
@@ -226,12 +268,19 @@ function App() {
             >
               <Route index element={<Navigate to="/app/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="assistant" element={<AssistantPage />} />
               <Route path="request-logs" element={<RequireSuperAdmin><RequestLogsPage /></RequireSuperAdmin>} />
               <Route path="known-companies" element={<RequireSuperAdmin><KnownCompaniesPage /></RequireSuperAdmin>} />
+              <Route path="assistant-metrics" element={<RequireSuperAdmin><AssistantMetricsPage /></RequireSuperAdmin>} />
               <Route path="tasks" element={<MyTasksPage />} />
               <Route path="projects" element={<ProjectsOverviewPage />} />
               <Route path="companies" element={<Outlet />}>
                 <Route index element={<CompaniesPage />} />
+                <Route path="clients" element={<Navigate to="/app/companies" replace />} />
+                <Route path="suppliers" element={<SupplierListPage />} />
+                <Route path="suppliers/create" element={<SupplierFormPage />} />
+                <Route path="suppliers/:id" element={<SupplierDetailPage />} />
+                <Route path="suppliers/:id/edit" element={<SupplierFormPage />} />
                 <Route path="create" element={<CompanyFormPage />} />
                 <Route path=":id" element={<CompanyDetailPage />} />
                 <Route path=":id/projects/:projectId" element={<ProjectDetailPage />} />
@@ -263,24 +312,29 @@ function App() {
               <Route path="documents/signing/new" element={<SigningDocumentFormPage />} />
               <Route path="documents/signing/:id" element={<SigningDocumentDetailPage />} />
               <Route path="documents/signing/:id/edit" element={<SigningDocumentFormPage />} />
-              <Route path="purchasing" element={<PurchasingPage />}>
+              <Route path="finance" element={<FinancePage />}>
                 <Route index element={<Navigate to="summary" replace />} />
                 <Route path="summary" element={<PaymentsSummaryPage />} />
-                <Route path="orders" element={<PurchaseOrderListPage />} />
-                <Route path="suppliers" element={<SupplierListPage />} />
+                <Route path="payments" element={<PaymentsPage />} />
                 <Route path="bills" element={<BillsPage />} />
                 <Route path="expenses" element={<ExpensesPage />} />
+                <Route path="orders" element={<PurchaseOrderListPage />} />
               </Route>
-              <Route path="purchasing/orders/create" element={<PurchaseOrderFormPage />} />
-              <Route path="purchasing/orders/:id" element={<PurchaseOrderDetailPage />} />
-              <Route path="purchasing/orders/:id/edit" element={<PurchaseOrderFormPage />} />
-              <Route path="purchasing/bills/record-expense" element={<RecordExpensePage />} />
-              <Route path="purchasing/expenses/create" element={<ExpenseFormPage />} />
-              <Route path="purchasing/expenses/:id/edit" element={<ExpenseFormPage />} />
-              <Route path="purchasing/suppliers/create" element={<SupplierFormPage />} />
-              <Route path="purchasing/suppliers/:id" element={<SupplierDetailPage />} />
-              <Route path="purchasing/suppliers/:id/edit" element={<SupplierFormPage />} />
-              <Route path="payroll" element={<PayrollPage />}>
+              <Route path="finance/payments/create" element={<PaymentFormPage />} />
+              <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
+              <Route path="finance/orders/create" element={<PurchaseOrderFormPage />} />
+              <Route path="finance/orders/:id" element={<PurchaseOrderDetailPage />} />
+              <Route path="finance/orders/:id/edit" element={<PurchaseOrderFormPage />} />
+              <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />
+              <Route path="finance/expenses/create" element={<ExpenseFormPage />} />
+              <Route path="finance/expenses/:id/edit" element={<ExpenseFormPage />} />
+              {/* Legacy Payments / Purchasing URLs redirect into Finance */}
+              <Route path="purchasing/*" element={<LegacyFinanceRedirect />} />
+              <Route path="payments/*" element={<LegacyFinanceRedirect />} />
+              {/* Legacy supplier URLs redirect into Companies → Suppliers */}
+              <Route path="finance/suppliers" element={<LegacySupplierRedirect />} />
+              <Route path="finance/suppliers/*" element={<LegacySupplierRedirect />} />
+              <Route path="payroll" element={<BronzeTierGate feature="Payroll"><PayrollPage /></BronzeTierGate>}>
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<PayrollOverviewPage />} />
                 <Route path="employees" element={<EmployeeListPage />} />
@@ -290,18 +344,18 @@ function App() {
                 <Route path="year-end" element={<YearEndListPage />} />
                 <Route path="employer" element={<EmployerSettingsPage />} />
               </Route>
-              <Route path="payroll/employees/create" element={<EmployeeFormPage />} />
-              <Route path="payroll/employees/:id" element={<EmployeeDetailPage />} />
-              <Route path="payroll/employees/:id/edit" element={<EmployeeFormPage />} />
-              <Route path="payroll/runs/create" element={<PayRunFormPage />} />
-              <Route path="payroll/runs/:id" element={<PayRunDetailPage />} />
-              <Route path="payroll/emp201/create" element={<Emp201FormPage />} />
-              <Route path="payroll/emp201/:id" element={<Emp201DetailPage />} />
-              <Route path="payroll/year-end/create" element={<YearEndFormPage />} />
-              <Route path="payroll/year-end/:id" element={<YearEndDetailPage />} />
-              <Route path="payroll/emp501/create" element={<Emp501FormPage />} />
-              <Route path="payroll/emp501/:id" element={<Emp501DetailPage />} />
-              <Route path="tax" element={<TaxPage />}>
+              <Route path="payroll/employees/create" element={<BronzeTierGate feature="Payroll"><EmployeeFormPage /></BronzeTierGate>} />
+              <Route path="payroll/employees/:id" element={<BronzeTierGate feature="Payroll"><EmployeeDetailPage /></BronzeTierGate>} />
+              <Route path="payroll/employees/:id/edit" element={<BronzeTierGate feature="Payroll"><EmployeeFormPage /></BronzeTierGate>} />
+              <Route path="payroll/runs/create" element={<BronzeTierGate feature="Payroll"><PayRunFormPage /></BronzeTierGate>} />
+              <Route path="payroll/runs/:id" element={<BronzeTierGate feature="Payroll"><PayRunDetailPage /></BronzeTierGate>} />
+              <Route path="payroll/emp201/create" element={<BronzeTierGate feature="Payroll"><Emp201FormPage /></BronzeTierGate>} />
+              <Route path="payroll/emp201/:id" element={<BronzeTierGate feature="Payroll"><Emp201DetailPage /></BronzeTierGate>} />
+              <Route path="payroll/year-end/create" element={<BronzeTierGate feature="Payroll"><YearEndFormPage /></BronzeTierGate>} />
+              <Route path="payroll/year-end/:id" element={<BronzeTierGate feature="Payroll"><YearEndDetailPage /></BronzeTierGate>} />
+              <Route path="payroll/emp501/create" element={<BronzeTierGate feature="Payroll"><Emp501FormPage /></BronzeTierGate>} />
+              <Route path="payroll/emp501/:id" element={<BronzeTierGate feature="Payroll"><Emp501DetailPage /></BronzeTierGate>} />
+              <Route path="tax" element={<BronzeTierGate feature="Tax"><TaxPage /></BronzeTierGate>}>
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<TaxOverviewPage />} />
                 <Route path="returns" element={<TaxReturnsPage />} />
@@ -318,11 +372,6 @@ function App() {
                 <Route path="create" element={<QuotationFormPage />} />
                 <Route path=":id" element={<QuotationDetailPage />} />
                 <Route path=":id/edit" element={<QuotationFormPage />} />
-              </Route>
-              <Route path="payments" element={<Outlet />}>
-                <Route index element={<PaymentsPage />} />
-                <Route path="create" element={<PaymentFormPage />} />
-                <Route path=":id/edit" element={<PaymentFormPage />} />
               </Route>
               <Route path="statements" element={<StatementsPage />} />
               <Route path="billing" element={<BillingPage />} />

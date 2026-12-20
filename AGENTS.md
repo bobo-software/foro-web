@@ -47,6 +47,8 @@ The project uses Vitest + React Testing Library. Tests live alongside source fil
 - **Validation schemas**: `src/validation/schemas.ts` exports Zod schemas for all entities (invoice, quotation, company, item, payment, auth). Import and use `schema.safeParse(data)` in forms/services.
 - **API client**: `SkaftinClient` has retry with exponential backoff (3 retries, jitter), 30s request timeout via AbortController, and GET request deduplication.
 - **Accessibility**: Skip-to-content link in `main.tsx`, `id="main-content"` on the main content area in `AppLayout.tsx`.
+- **Foro brand mark**: `public/favicon.png` (512×512 Mint Monogram rounded tile) is the favicon and inline Foro logo across auth, landing, portal, signing and invite screens. Matching assets: `public/apple-touch-icon.png` (180×180 full-bleed) and `public/og-image.png` (1200×630 social card). Keep in sync with `../foro-mobile/assets/images/logo-mark.png`.
+- **SEO**: `index.html` carries primary meta, Open Graph/Twitter tags, canonical, JSON-LD (Organization, WebSite, SoftwareApplication, FAQPage) and `__SITE_ORIGIN__` placeholders. `vite.config.ts` (`seoPlugin`) replaces the placeholder with `VITE_SITE_URL` (default `https://foro.co.za`) and emits/serves `robots.txt` + `sitemap.xml` via `src/utils/seo.ts`. Landing includes a crawlable FAQ matching the JSON-LD; private/auth/portal routes are disallowed in robots.txt.
 
 ### Gotchas
 
