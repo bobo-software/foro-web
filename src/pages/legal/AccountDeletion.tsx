@@ -13,8 +13,13 @@ export function AccountDeletion() {
     >
       <LegalSection title="1. Request deletion">
         <p>
-          You can ask us to delete your Foro account and the personal information linked to it at any time. To submit a
-          request, email{' '}
+          <strong className="font-medium text-slate-800 dark:text-slate-200">In the Foro mobile app:</strong> open
+          Settings, tap <strong className="font-medium text-slate-800 dark:text-slate-200">Delete account</strong>, enter
+          your current password if your account has one, and confirm. Your account is deleted and you are signed out
+          immediately.
+        </p>
+        <p>
+          <strong className="font-medium text-slate-800 dark:text-slate-200">On the web or by email:</strong> email{' '}
           <a
             className="font-medium text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
             href={deletionMailto}
@@ -42,7 +47,7 @@ export function AccountDeletion() {
         <LegalList>
           <li>Your account profile, including your name, email address, phone number and password hash.</li>
           <li>Your connected Google and Apple sign-in links.</li>
-          <li>Your active sessions, refresh tokens and password-reset codes, which are revoked immediately.</li>
+          <li>Your refresh tokens, password-reset codes and connected Google/Apple sign-ins, which are removed.</li>
           <li>
             Personal information you asked us to delete, unless we must keep it for a legal, tax, accounting or
             security reason.
