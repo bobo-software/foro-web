@@ -28,6 +28,8 @@ const VerifyForgotPasswordOtp = lazy(() => import('@pages/auth/VerifyForgotPassw
 const ResetPassword = lazy(() => import('@pages/auth/ResetPassword').then((m) => ({ default: m.ResetPassword })));
 const PrivacyPolicy = lazy(() => import('@pages/legal/PrivacyPolicy').then((m) => ({ default: m.PrivacyPolicy })));
 const TermsOfService = lazy(() => import('@pages/legal/TermsOfService').then((m) => ({ default: m.TermsOfService })));
+const AccountDeletion = lazy(() => import('@pages/legal/AccountDeletion').then((m) => ({ default: m.AccountDeletion })));
+const Support = lazy(() => import('@pages/legal/Support').then((m) => ({ default: m.Support })));
 const Onboard = lazy(() => import('@pages/admin/Onboard').then((m) => ({ default: m.Onboard })));
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((m) => ({ default: m.AppLayout })));
 const DashboardPage = lazy(() => import('@pages/admin/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -236,6 +238,9 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/account-deletion" element={<AccountDeletion />} />
+            <Route path="/data-deletion" element={<Navigate to="/account-deletion" replace />} />
+            <Route path="/support" element={<Support />} />
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="/superadmin/request-logs" element={<Navigate to="/app/request-logs" replace />} />
             <Route path="/superadmin/known-companies" element={<Navigate to="/app/known-companies" replace />} />

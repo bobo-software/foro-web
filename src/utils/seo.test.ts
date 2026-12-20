@@ -21,6 +21,8 @@ describe('seo helpers', () => {
     expect(sitemap).toContain('<loc>https://app.foro.co.za/</loc>');
     expect(sitemap).toContain('<loc>https://app.foro.co.za/privacy</loc>');
     expect(sitemap).toContain('<loc>https://app.foro.co.za/terms</loc>');
+    expect(sitemap).toContain('<loc>https://app.foro.co.za/account-deletion</loc>');
+    expect(sitemap).toContain('<loc>https://app.foro.co.za/support</loc>');
     expect(sitemap).toContain('<priority>1.0</priority>');
     expect(sitemap).not.toContain('localhost');
   });

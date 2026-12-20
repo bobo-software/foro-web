@@ -92,18 +92,40 @@ export function SiteFooter() {
                   Terms of Service
                 </Link>
               </li>
+              <li>
+                <Link
+                  to="/account-deletion"
+                  className="text-sm text-slate-400 no-underline transition-colors hover:text-white"
+                >
+                  Account Deletion
+                </Link>
+              </li>
+              <li>
+                <Link to="/support" className="text-sm text-slate-400 no-underline transition-colors hover:text-white">
+                  Support
+                </Link>
+              </li>
             </ul>
           </nav>
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row">
           <p className="text-xs text-slate-500">© {year} Foro by Bobo Softwares. All rights reserved.</p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-5">
             <Link to="/privacy" className="text-xs text-slate-500 no-underline transition-colors hover:text-slate-300">
               Privacy Policy
             </Link>
             <Link to="/terms" className="text-xs text-slate-500 no-underline transition-colors hover:text-slate-300">
               Terms of Service
+            </Link>
+            <Link
+              to="/account-deletion"
+              className="text-xs text-slate-500 no-underline transition-colors hover:text-slate-300"
+            >
+              Account Deletion
+            </Link>
+            <Link to="/support" className="text-xs text-slate-500 no-underline transition-colors hover:text-slate-300">
+              Support
             </Link>
             <button
               type="button"

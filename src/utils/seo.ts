@@ -42,6 +42,8 @@ export const SITEMAP_PAGES = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },
   { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
   { path: '/terms', changefreq: 'yearly', priority: '0.3' },
+  { path: '/account-deletion', changefreq: 'yearly', priority: '0.3' },
+  { path: '/support', changefreq: 'yearly', priority: '0.3' },
 ] as const;
 
 /** Builds sitemap.xml for the indexable public pages. */

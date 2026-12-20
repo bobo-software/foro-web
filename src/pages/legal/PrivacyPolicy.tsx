@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { LegalList, LegalPageShell, LegalSection } from './LegalPageShell';
 
 const CONTACT_EMAIL = 'account@contact.bobosoftware.co.za';
@@ -191,6 +192,13 @@ export function PrivacyPolicy() {
           >
             {CONTACT_EMAIL}
           </a>
+          . For step-by-step instructions on deleting your account and data, see our{' '}
+          <Link
+            to="/account-deletion"
+            className="font-medium text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
+          >
+            Account deletion page
+          </Link>
           . We may need to verify your identity before acting on a request.
         </p>
       </LegalSection>
