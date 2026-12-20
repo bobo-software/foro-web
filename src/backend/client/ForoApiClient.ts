@@ -145,6 +145,7 @@ export class ForoApiClient {
     const noRefreshEndpoints: string[] = [
       API_CONFIG.endpoints.login,
       API_CONFIG.endpoints.register,
+      API_CONFIG.endpoints.google,
       API_CONFIG.endpoints.refresh,
     ];
     if (noRefreshEndpoints.includes(endpoint)) {

@@ -26,6 +26,9 @@ export const API_CONFIG = {
   endpoints: {
     register: '/api/v1/auth/register',
     login: '/api/v1/auth/login',
+    google: '/api/v1/auth/google',
+    googleLink: '/api/v1/auth/google/link',
+    identities: '/api/v1/auth/me/identities',
     refresh: '/api/v1/auth/refresh',
     logout: '/api/v1/auth/logout',
     me: '/api/v1/auth/me',

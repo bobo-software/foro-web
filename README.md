@@ -27,6 +27,7 @@ Create a `.env` file in the root directory:
 VITE_SKAFTIN_API_URL=http://localhost:4006
 VITE_SKAFTIN_API_KEY=sk_your_api_key_here
 VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+VITE_GOOGLE_CLIENT_ID=your_google_oauth_web_client_id.apps.googleusercontent.com
 ```
 
 See `.env.example` for reference.
@@ -132,6 +133,7 @@ See `client-sdk/` directory for detailed SDK documentation.
 - `VITE_SKAFTIN_ACCESS_TOKEN`: Alternative to API key
 - `VITE_SKAFTIN_PROJECT_ID`: Optional project ID (auto-detected)
 - `VITE_GOOGLE_MAPS_API_KEY`: Google Maps Places API key (used for company address autocomplete)
+- `VITE_GOOGLE_CLIENT_ID`: Google OAuth 2.0 Web client ID (used for web "Continue with Google" sign-in)
 
 ## License
 
@@ -146,6 +148,7 @@ MIT
 - Required build-time variables (Vite, inlined at `npm run build`):
   - `VITE_API_URL` (foro-api origin, e.g. `https://api.example.com`)
   - `VITE_GOOGLE_MAPS_API_KEY` (optional)
+  - `VITE_GOOGLE_CLIENT_ID` (optional; enables Google SSO on the web login/register pages)
   - `VITE_WS_URL` (optional; leave unset to use `VITE_API_URL` for Socket.IO)
   - `VITE_SITE_URL` (optional public origin, e.g. `https://foro.co.za`; used for canonical/Open Graph URLs, JSON-LD, sitemap.xml and robots.txt — defaults to `https://foro.co.za`)
 - Optional Infisical (if all three are set, the image uses `infisical run` instead of raw `VITE_*`):

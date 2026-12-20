@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { LuArrowRight, LuCheck, LuCircleAlert, LuEye, LuEyeOff, LuLock, LuMail } from 'react-icons/lu';
 import { ThemeToggleButton } from '@/components/elements/ThemeToggleButton';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import { isGoogleSocialSignInEnabled } from '@/config/socialAuth';
 import { authService } from '../../services/authService';
 import useAuthStore from '../../stores/data/AuthStore';
 
@@ -46,6 +48,7 @@ export function Login() {
   const setRememberMeStore = useAuthStore((s) => s.setRememberMe);
 
   const isAuthenticated = !!(sessionUser?.accessToken || accessToken);
+  const googleEnabled = isGoogleSocialSignInEnabled();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -95,6 +98,24 @@ export function Login() {
       navigate(from ?? '/app', { replace: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed';
+      toast.error(message);
+    }
+  }
+
+  async function handleGoogleCredential(idToken: string) {
+    if (isLoading) return;
+    clearError();
+
+    try {
+      await authService.loginWithGoogle(idToken);
+      setRememberMeStore(rememberMe);
+      if (!rememberMe) {
+        window.sessionStorage.setItem('_fm_sess', '1');
+      }
+      toast.success('Welcome back');
+      navigate(from ?? '/app', { replace: true });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Google sign-in failed';
       toast.error(message);
     }
   }
@@ -184,7 +205,28 @@ export function Login() {
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
+              {googleEnabled ? (
+                <div className="mt-7 space-y-5">
+                  <GoogleSignInButton
+                    onCredential={handleGoogleCredential}
+                    text="continue_with"
+                    disabled={isLoading}
+                  />
+                  <div className="flex items-center gap-3">
+                    <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                    <span className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                      or sign in with email
+                    </span>
+                    <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                </div>
+              ) : null}
+
+              <form
+                onSubmit={handleSubmit}
+                noValidate
+                className={`${googleEnabled ? 'mt-5' : 'mt-7'} space-y-5`}
+              >
                 {error ? (
                   <div
                     role="alert"

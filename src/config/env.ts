@@ -18,6 +18,7 @@ const envSchema = z.object({
     z.string().url('VITE_WS_URL must be a valid URL').optional(),
   ),
   VITE_GOOGLE_MAPS_API_KEY: z.string().optional().default(''),
+  VITE_GOOGLE_CLIENT_ID: z.string().optional().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -27,6 +28,7 @@ function parseEnv(): Env {
     VITE_API_URL: import.meta.env.VITE_API_URL,
     VITE_WS_URL: import.meta.env.VITE_WS_URL,
     VITE_GOOGLE_MAPS_API_KEY: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
   };
 
   const result = envSchema.safeParse(raw);

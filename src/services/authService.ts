@@ -37,6 +37,25 @@ export interface AuthTokensResponse {
   refreshToken: string;
 }
 
+export interface AuthIdentity {
+  provider: 'google' | 'apple';
+  email: string | null;
+  linkedAt: string | null;
+}
+
+export interface AuthMethodsResponse {
+  hasPassword: boolean;
+  providers: AuthIdentity[];
+}
+
+function normalizeGoogleAuthError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error && err.message ? err.message : fallback;
+  if (raw.includes('Settings → Security')) {
+    return "Google isn't connected to this account yet. Sign in with your password, then connect Google under Settings → Preferences → Sign-in methods.";
+  }
+  return raw;
+}
+
 function mapApiUserToSessionUser(payload: AuthTokensResponse): SessionUser {
   const { user, accessToken } = payload;
   const fullName = [user.name, user.lastName].filter(Boolean).join(' ').trim() || user.name;
@@ -123,6 +142,43 @@ export const authService = {
       store.setLoading(false);
       throw err;
     }
+  },
+
+  async loginWithGoogle(idToken: string): Promise<SessionUser> {
+    const store = useAuthStore.getState();
+    store.setLoading(true);
+    store.clearError();
+
+    try {
+      const response = await foroApiClient.post<AuthTokensResponse>(API_CONFIG.endpoints.google, {
+        idToken,
+      });
+      if (!response.data?.user || !response.data?.accessToken) {
+        throw new Error('Invalid Google sign-in response');
+      }
+
+      const sessionUser = applyAuthSession(response.data);
+      store.setLoading(false);
+      return sessionUser;
+    } catch (err: unknown) {
+      const message = normalizeGoogleAuthError(err, 'Google sign-in failed');
+      const friendly = new Error(message, { cause: err });
+      store.setError(message);
+      store.setLoading(false);
+      throw friendly;
+    }
+  },
+
+  async getAuthMethods(): Promise<AuthMethodsResponse> {
+    const response = await foroApiClient.get<AuthMethodsResponse>(API_CONFIG.endpoints.identities);
+    if (!response.data) {
+      throw new Error('Invalid account methods response');
+    }
+    return response.data;
+  },
+
+  async linkGoogle(idToken: string): Promise<void> {
+    await foroApiClient.post(API_CONFIG.endpoints.googleLink, { idToken });
   },
 
   logout(): void {

@@ -2,6 +2,8 @@ import { useState, useEffect, FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { LuEye, LuEyeOff } from 'react-icons/lu';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import { isGoogleSocialSignInEnabled } from '@/config/socialAuth';
 import { authService } from '../../services/authService';
 import useAuthStore from '../../stores/data/AuthStore';
 
@@ -31,6 +33,7 @@ export function Register() {
   const clearError = useAuthStore((s) => s.clearError);
 
   const isAuthenticated = !!(sessionUser?.accessToken || accessToken);
+  const googleEnabled = isGoogleSocialSignInEnabled();
 
   // Redirect if already signed in
   useEffect(() => {
@@ -83,6 +86,21 @@ export function Register() {
     }
   };
 
+  const handleGoogleCredential = async (idToken: string) => {
+    if (isLoading) return;
+    setLocalError('');
+    clearError();
+
+    try {
+      await authService.loginWithGoogle(idToken);
+      toast.success('Signed in with Google');
+      navigate(from ?? '/onboard', { replace: true });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Google sign-up failed';
+      toast.error(message);
+    }
+  };
+
   const displayError = localError || error;
 
   return (
@@ -101,6 +119,23 @@ export function Register() {
           </h2>
         </div>
         
+        {googleEnabled ? (
+          <div className="space-y-4">
+            <GoogleSignInButton
+              onCredential={handleGoogleCredential}
+              text="signup_with"
+              disabled={isLoading}
+            />
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                or sign up with email
+              </span>
+              <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+            </div>
+          </div>
+        ) : null}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           {displayError && (
             <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3">
