@@ -12,7 +12,7 @@ const SURFACE_BY_PATH: Record<string, AssistantQuickSurface> = {
   '/app/documents/credit-notes': 'credit_notes',
   '/app/quotations': 'quotations',
   '/app/finance/summary': 'purchasing',
-  '/app/finance/orders': 'purchase_orders',
+  '/app/documents/purchase-orders': 'purchase_orders',
   '/app/companies/suppliers': 'suppliers',
   '/app/finance/bills': 'bills',
   '/app/finance/expenses': 'expenses',

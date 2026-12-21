@@ -120,9 +120,9 @@ export function deriveActionLink(action: AssistantAction): string | null {
   if (action.resultEntityType === 'invoice') return `/app/invoices/${action.resultEntityId}`;
   if (action.resultEntityType === 'quotation') return `/app/quotations/${action.resultEntityId}`;
   if (action.resultEntityType === 'expense') return '/app/finance/expenses';
-  if (action.resultEntityType === 'bill') return '/app/finance/bills';
+  if (action.resultEntityType === 'bill') return '/app/finance/expenses';
   if (action.resultEntityType === 'purchase_order') {
-    return `/app/finance/orders/${action.resultEntityId}`;
+    return `/app/documents/purchase-orders/${action.resultEntityId}`;
   }
   if (action.kind === 'invoice_draft' || action.kind === 'credit_note' || action.kind === 'invoice_update') {
     return `/app/invoices/${action.resultEntityId}`;
@@ -131,7 +131,7 @@ export function deriveActionLink(action: AssistantAction): string | null {
     return `/app/quotations/${action.resultEntityId}`;
   }
   if (action.kind === 'purchase_order') {
-    return `/app/finance/orders/${action.resultEntityId}`;
+    return `/app/documents/purchase-orders/${action.resultEntityId}`;
   }
   return null;
 }

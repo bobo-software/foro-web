@@ -8,6 +8,7 @@ const TABS = [
   { label: 'Credit Notes', path: '/app/documents/credit-notes' },
   { label: 'Signing', path: '/app/documents/signing', createPath: '/app/documents/signing/new', createLabel: '+ New Document' },
   { label: 'Received', path: '/app/documents/received' },
+  { label: 'Purchase orders', path: '/app/documents/purchase-orders' },
   { label: 'Trash', path: '/app/documents/trash' },
 ] as const;
 

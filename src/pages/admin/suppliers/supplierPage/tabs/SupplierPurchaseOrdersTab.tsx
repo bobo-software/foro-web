@@ -103,7 +103,7 @@ export function SupplierPurchaseOrdersTab({ supplier, purchaseOrders, loading }:
           </TableToolbarStart>
           <TableToolbarEnd>
             <TableCount count={filtered.length} noun="purchase order" loading={loading} />
-            <TableCreateButton to={`/app/finance/orders/create?supplier_id=${supplier.id}`} label="New PO" />
+            <TableCreateButton to={`/app/documents/purchase-orders/create?supplier_id=${supplier.id}`} label="New PO" />
           </TableToolbarEnd>
         </>
       }
@@ -111,7 +111,7 @@ export function SupplierPurchaseOrdersTab({ supplier, purchaseOrders, loading }:
       data={filtered}
       getRowKey={(row, index) => row.id ?? `po-${index}`}
       onRowClick={(po) => {
-        if (po.id != null) navigate(`/app/finance/orders/${po.id}`);
+        if (po.id != null) navigate(`/app/documents/purchase-orders/${po.id}`);
       }}
       loading={loading}
       emptyMessage={

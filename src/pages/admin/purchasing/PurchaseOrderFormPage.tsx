@@ -211,7 +211,7 @@ export function PurchaseOrderFormPage() {
       if (!currentId) throw new Error('Missing purchase order id');
       await PurchaseOrderService.updateFull(currentId, header, apiLines);
       toast.success(isEdit ? 'Purchase order saved' : 'Purchase order created');
-      navigate(`/app/finance/orders/${currentId}`);
+      navigate(`/app/documents/purchase-orders/${currentId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to save purchase order');
     } finally {
@@ -413,7 +413,7 @@ export function PurchaseOrderFormPage() {
           <button
             type="button"
             className="text-sm text-slate-500"
-            onClick={() => navigate('/app/finance/orders')}
+            onClick={() => navigate('/app/documents/purchase-orders')}
           >
             Cancel
           </button>

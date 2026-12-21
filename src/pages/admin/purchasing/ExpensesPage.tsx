@@ -3,23 +3,61 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import { TableCount, TableCreateButton, TableFilterSelect, TableSearchInput, TableToolbarEnd, TableToolbarStart, matchesSearch } from '@/components/elements/AppTableToolbar';
-import StorageService from '@/services/storageService';
+import AppInputLabeled from '@/components/forms/AppLabledInput';
+import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
+import { useBillStore } from '@/stores/data/BillStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
+import { useCompanyStore } from '@/stores/data/CompanyStore';
 import { useExpenseStore } from '@/stores/data/ExpenseStore';
+import { useSupplierStore } from '@/stores/data/SupplierStore';
+import StorageService from '@/services/storageService';
+import { BillPaymentService } from '@/services/billService';
 import type { Expense } from '@/types/expense';
 import { EXPENSE_CATEGORY_OPTIONS } from '@/types/expense';
 import { PAYMENT_METHODS } from '@/types/payment';
+import type { Bill } from '@/types/purchase';
+import type { Supplier } from '@/types/supplier';
 import { formatCurrency } from '@/utils/currency';
-import {
-  buildMonthlyExpenseSummaries,
-  summarizeExpenses,
-  type MonthlyExpenseSummary,
-} from '@/utils/expenseSummary';
-import { formatCalendarDate } from '@/utils/recurrence';
+import { localDateISO } from '@/utils/localDateISO';
+import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
 
-const CATEGORY_FILTER_OPTIONS = [{ value: 'all', label: 'All categories' }, ...EXPENSE_CATEGORY_OPTIONS];
+const BILL_STATUS_CLASSES: Record<string, string> = {
+  unpaid: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
+  partially_paid: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+  paid: 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+  cancelled: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+};
 
-type ExpenseView = 'summary' | 'all';
+const TYPE_FILTER_OPTIONS = [
+  { value: 'all', label: 'All types' },
+  { value: 'expense', label: 'Expenses' },
+  { value: 'bill', label: 'Supplier bills' },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'recorded', label: 'Recorded' },
+  { value: 'unpaid', label: 'Unpaid' },
+  { value: 'partially_paid', label: 'Partially paid' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+interface UnifiedExpenseRow {
+  kind: 'expense' | 'bill';
+  key: string;
+  date: string;
+  name: string;
+  typeLabel: string;
+  reference: string;
+  notes: string;
+  status: string;
+  invoicePath: string | null;
+  amount: number;
+  currency?: string;
+  expense?: Expense;
+  bill?: Bill;
+}
 
 function invoiceFileName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/^\d+-/, '') || path;
@@ -28,27 +66,131 @@ function invoiceFileName(path: string): string {
 export function ExpensesPage() {
   const navigate = useNavigate();
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
+  const companies = useCompanyStore((s) => s.companies);
+  const fetchCompanies = useCompanyStore((s) => s.fetchCompanies);
+  const suppliers = useSupplierStore((s) => s.suppliers);
+  const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers);
+  const bills = useBillStore((s) => s.bills);
+  const billsLoading = useBillStore((s) => s.loading);
+  const billsError = useBillStore((s) => s.error);
+  const fetchBills = useBillStore((s) => s.fetchBills);
+  const recordPayment = useBillStore((s) => s.recordPayment);
   const expenses = useExpenseStore((s) => s.expenses);
-  const loading = useExpenseStore((s) => s.loading);
-  const error = useExpenseStore((s) => s.error);
+  const expensesLoading = useExpenseStore((s) => s.loading);
+  const expensesError = useExpenseStore((s) => s.error);
   const fetchExpenses = useExpenseStore((s) => s.fetchExpenses);
-  const [view, setView] = useState<ExpenseView>('summary');
-  const [category, setCategory] = useState('all');
+
+  const [paying, setPaying] = useState<Bill | null>(null);
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = useState('');
+  const [method, setMethod] = useState('eft');
+  const [saving, setSaving] = useState(false);
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [referencesByBill, setReferencesByBill] = useState<Map<number, string[]>>(new Map());
   const [viewingInvoiceId, setViewingInvoiceId] = useState<number | null>(null);
 
   useEffect(() => {
-    void fetchExpenses(view === 'summary' ? 'all' : category);
-  }, [fetchExpenses, businessId, category, view]);
+    void fetchCompanies();
+    void fetchSuppliers();
+  }, [fetchCompanies, fetchSuppliers]);
 
-  const stats = useMemo(() => summarizeExpenses(expenses), [expenses]);
-  const monthlyRows = useMemo(() => buildMonthlyExpenseSummaries(expenses), [expenses]);
+  useEffect(() => {
+    void fetchBills();
+    void fetchExpenses('all');
+  }, [fetchBills, fetchExpenses, businessId]);
 
-  const handleViewInvoice = useCallback(async (row: Expense) => {
-    if (!row.invoice_path || row.id == null) return;
-    setViewingInvoiceId(row.id);
+  useEffect(() => {
+    if (businessId == null) return;
+    let cancelled = false;
+    BillPaymentService.findAll({ where: { business_id: businessId } })
+      .then((payments) => {
+        if (cancelled) return;
+        const map = new Map<number, string[]>();
+        for (const p of payments) {
+          const ref = p.reference?.trim();
+          if (!ref) continue;
+          const refs = map.get(p.bill_id) ?? [];
+          if (!refs.includes(ref)) refs.push(ref);
+          map.set(p.bill_id, refs);
+        }
+        setReferencesByBill(map);
+      })
+      .catch(() => {
+        if (!cancelled) setReferencesByBill(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId, bills]);
+
+  const companyNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const c of companies) {
+      if (c.id != null) map.set(c.id, c.name);
+    }
+    return map;
+  }, [companies]);
+
+  const supplierNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const s of suppliers) {
+      if (s.id != null) map.set(s.id, s.name);
+    }
+    return map;
+  }, [suppliers]);
+
+  const billName = useCallback(
+    (bill: Bill) =>
+      (bill.supplier_id != null ? supplierNameById.get(bill.supplier_id) : undefined) ??
+      (bill.company_id != null ? companyNameById.get(bill.company_id) : undefined) ??
+      '—',
+    [companyNameById, supplierNameById],
+  );
+
+  const openPay = (bill: Bill) => {
+    setPaying(bill);
+    setAmount(String(bill.total));
+    setDate(new Date().toISOString().slice(0, 10));
+    setReference('');
+    setMethod('eft');
+  };
+
+  const submitPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paying?.id || businessId == null) return;
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error('Enter a payment amount');
+      return;
+    }
+    setSaving(true);
     try {
-      const url = await StorageService.getFileDownloadUrl(row.invoice_path);
+      await recordPayment({
+        bill_id: paying.id,
+        business_id: businessId,
+        amount: value,
+        currency: paying.currency ?? 'ZAR',
+        date,
+        reference: reference.trim() || undefined,
+        payment_method: method,
+      });
+      toast.success('Payment recorded');
+      setPaying(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to record payment');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleViewInvoice = useCallback(async (row: UnifiedExpenseRow) => {
+    if (!row.invoicePath || row.expense?.id == null) return;
+    setViewingInvoiceId(row.expense.id);
+    try {
+      const url = await StorageService.getFileDownloadUrl(row.invoicePath);
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch {
       toast.error('Failed to open the expense invoice');
@@ -57,255 +199,358 @@ export function ExpensesPage() {
     }
   }, []);
 
-  const allColumns = useMemo<AppDataTableColumn<Expense>[]>(
+  const unifiedRows = useMemo<UnifiedExpenseRow[]>(() => {
+    const expenseRows: UnifiedExpenseRow[] = expenses.map((expense) => ({
+      kind: 'expense',
+      key: `expense-${expense.id}`,
+      date: expense.date,
+      name: expense.payee?.trim() || '—',
+      typeLabel: 'Expense',
+      reference: expense.reference?.trim() || '',
+      notes: expense.notes?.trim() || '',
+      status: 'recorded',
+      invoicePath: expense.invoice_path ?? null,
+      amount: Number(expense.amount) || 0,
+      currency: expense.currency,
+      expense,
+    }));
+    const billRows: UnifiedExpenseRow[] = bills.map((bill) => ({
+      kind: 'bill',
+      key: `bill-${bill.id}`,
+      date: bill.issue_date ?? '',
+      name: billName(bill),
+      typeLabel: 'Supplier bill',
+      reference: [bill.bill_number, ...(bill.id != null ? referencesByBill.get(bill.id) ?? [] : [])]
+        .filter(Boolean)
+        .join(' · '),
+      notes: bill.notes?.trim() || '',
+      status: bill.status,
+      invoicePath: null,
+      amount: Number(bill.total) || 0,
+      currency: bill.currency,
+      bill,
+    }));
+    return [...expenseRows, ...billRows].sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.expense?.id ?? b.bill?.id ?? 0) - (a.expense?.id ?? a.bill?.id ?? 0),
+    );
+  }, [bills, billName, expenses, referencesByBill]);
+
+  const filteredRows = useMemo(
+    () =>
+      unifiedRows.filter((row) => {
+        if (typeFilter !== 'all' && row.kind !== typeFilter) return false;
+        if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+        const category =
+          row.kind === 'expense' && row.expense
+            ? EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === row.expense?.category)?.label
+            : 'Supplier bill';
+        const method =
+          row.kind === 'expense' && row.expense
+            ? PAYMENT_METHODS.find((m) => m.value === row.expense?.payment_method)?.label
+            : undefined;
+        return matchesSearch(search, [
+          row.name,
+          row.reference,
+          row.notes,
+          category,
+          method,
+          row.typeLabel,
+          row.kind === 'bill' && row.bill?.purchase_order_id != null ? 'purchase order' : '',
+        ]);
+      }),
+    [typeFilter, statusFilter, search, unifiedRows],
+  );
+
+  const columns = useMemo<AppDataTableColumn<UnifiedExpenseRow>[]>(
     () => [
       {
         id: 'date',
         header: 'Date',
-        cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => formatCalendarDate(row.date),
+        cellClassName: 'text-slate-600 dark:text-slate-300 whitespace-nowrap',
+        render: (row) => (row.date ? formatCalendarDate(row.date) : '—'),
       },
       {
-        id: 'category',
-        header: 'Category',
+        id: 'type',
+        header: 'Type',
+        render: (row) => (
+          <span
+            className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+              row.kind === 'bill'
+                ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
+                : 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'
+            }`}
+          >
+            {row.typeLabel}
+          </span>
+        ),
+      },
+      {
+        id: 'name',
+        header: 'Payee / Supplier',
         cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) =>
-          EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === row.category)?.label ?? row.category,
+        render: (row) => row.name,
       },
       {
-        id: 'payee',
-        header: 'Payee',
+        id: 'details',
+        header: 'Category / Reference',
         cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => row.payee?.trim() || '—',
+        render: (row) => (
+          <div className="min-w-0">
+            <div>
+              {row.kind === 'expense' && row.expense
+                ? (EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === row.expense?.category)
+                    ?.label ?? row.expense.category)
+                : 'Supplier bill'}
+            </div>
+            {row.reference ? (
+              <div className="max-w-[16rem] truncate text-[11px] text-slate-400 dark:text-slate-500">
+                {row.reference}
+              </div>
+            ) : null}
+          </div>
+        ),
       },
       {
-        id: 'amount',
-        header: 'Amount',
-        align: 'right',
-        cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) => formatCurrency(row.amount, row.currency),
-      },
-      {
-        id: 'method',
-        header: 'Method',
-        cellClassName: 'text-slate-600 dark:text-slate-300',
+        id: 'status',
+        header: 'Status',
         render: (row) =>
-          PAYMENT_METHODS.find((method) => method.value === row.payment_method)?.label ?? row.payment_method ?? '—',
+          row.kind === 'expense' ? (
+            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+              Recorded
+            </span>
+          ) : (
+            <span
+              className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                BILL_STATUS_CLASSES[row.status] ?? ''
+              }`}
+            >
+              {row.status.replace('_', ' ')}
+            </span>
+          ),
       },
       {
         id: 'invoice',
         header: 'Invoice',
         render: (row) =>
-          row.invoice_path ? (
+          row.invoicePath && row.expense?.id != null ? (
             <button
               type="button"
-              title={invoiceFileName(row.invoice_path)}
-              onClick={(event) => {
-                event.stopPropagation();
-                void handleViewInvoice(row);
-              }}
-              disabled={viewingInvoiceId === row.id}
+              title={invoiceFileName(row.invoicePath)}
+              onClick={() => void handleViewInvoice(row)}
+              disabled={viewingInvoiceId === row.expense.id}
               className="cursor-pointer text-xs font-medium text-indigo-600 underline hover:text-indigo-500 disabled:opacity-50 dark:text-indigo-400"
             >
-              {viewingInvoiceId === row.id ? 'Opening…' : 'View'}
+              {viewingInvoiceId === row.expense.id ? 'Opening…' : 'View'}
             </button>
           ) : (
             <span className="text-slate-300 dark:text-slate-600">—</span>
           ),
       },
       {
-        id: 'notes',
-        header: 'Notes',
-        cellClassName: 'text-slate-500 dark:text-slate-400 max-w-xs truncate',
-        render: (row) => row.notes?.trim() || '—',
+        id: 'amount',
+        header: 'Amount',
+        align: 'right',
+        cellClassName: 'font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap',
+        render: (row) => formatCurrency(row.amount, row.currency),
+      },
+      {
+        id: 'action',
+        header: '',
+        render: (row) =>
+          row.kind === 'expense' ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (row.expense.id != null) navigate(`/app/finance/expenses/${row.expense.id}/edit`);
+              }}
+              className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+            >
+              Edit
+            </button>
+          ) : row.bill && row.status !== 'paid' && row.status !== 'cancelled' ? (
+            <button
+              type="button"
+              className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+              onClick={() => openPay(row.bill!)}
+            >
+              Record payment
+            </button>
+          ) : null,
       },
     ],
-    [handleViewInvoice, viewingInvoiceId],
+    [handleViewInvoice, navigate, viewingInvoiceId],
   );
 
-  const monthlyColumns = useMemo<AppDataTableColumn<MonthlyExpenseSummary>[]>(
+  const today = localDateISO();
+  const upcoming = useMemo(
+    () =>
+      suppliers
+        .filter((s) => Boolean(s.next_expected_payment_date))
+        .sort((a, b) =>
+          (a.next_expected_payment_date ?? '').localeCompare(b.next_expected_payment_date ?? ''),
+        ),
+    [suppliers],
+  );
+
+  const upcomingColumns = useMemo<AppDataTableColumn<Supplier>[]>(
     () => [
       {
-        id: 'month',
-        header: 'Month',
-        cellClassName: 'font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap',
-        render: (row) => `${row.monthLabel}${row.currency !== 'ZAR' ? ` (${row.currency})` : ''}`,
+        id: 'name',
+        header: 'Supplier',
+        cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
+        render: (row) => row.name,
       },
       {
-        id: 'count',
-        header: 'Expenses',
-        align: 'right',
-        cellClassName: 'text-slate-600 dark:text-slate-300 tabular-nums',
-        render: (row) => row.count,
-      },
-      ...EXPENSE_CATEGORY_OPTIONS.map<AppDataTableColumn<MonthlyExpenseSummary>>((option) => ({
-        id: option.value,
-        header: option.label,
-        align: 'right',
-        cellClassName: 'text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap',
+        id: 'next',
+        header: 'Next expected payment',
         render: (row) => {
-          const value = row.byCategory[option.value] ?? 0;
-          return value > 0 ? formatCurrency(value, row.currency) : '—';
+          const value = row.next_expected_payment_date;
+          if (!value) return '—';
+          const overdue = value < today;
+          const dueToday = value === today;
+          return (
+            <span className={overdue ? 'font-medium text-red-700 dark:text-red-300' : dueToday ? 'font-medium text-amber-700 dark:text-amber-300' : ''}>
+              {formatCalendarDate(value)}
+              {overdue ? ' · overdue' : dueToday ? ' · due today' : ''}
+            </span>
+          );
         },
-      })),
+      },
       {
-        id: 'total',
-        header: 'Total',
+        id: 'amount',
+        header: 'Expected amount',
         align: 'right',
-        cellClassName: 'font-semibold text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap',
-        render: (row) => formatCurrency(row.total, row.currency),
+        render: (row) =>
+          row.expected_amount != null ? formatCurrency(row.expected_amount, row.currency) : '—',
+      },
+      {
+        id: 'repeats',
+        header: 'Repeats',
+        render: (row) =>
+          RECURRENCE_INTERVAL_OPTIONS.find((o) => o.value === row.recurrence_interval)?.label ?? '—',
+      },
+      {
+        id: 'record',
+        header: '',
+        render: (row) =>
+          row.id != null ? (
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/app/finance/bills/record-expense?supplierId=${row.id}`)
+              }
+              className="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400"
+            >
+              Record supplier bill
+            </button>
+          ) : null,
       },
     ],
-    [],
+    [navigate, today],
   );
 
-  const filteredExpenses = useMemo(
-    () =>
-      expenses.filter((row) =>
-        matchesSearch(search, [
-          row.payee,
-          row.notes,
-          row.reference,
-          EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === row.category)?.label,
-        ]),
-      ),
-    [expenses, search],
-  );
-
-  const viewTabs: { value: ExpenseView; label: string }[] = [
-    { value: 'summary', label: 'Summary' },
-    { value: 'all', label: 'All expenses' },
-  ];
+  const loading = billsLoading || expensesLoading;
+  const error = billsError ?? expensesError;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700">
-        <div className="flex items-center gap-1" role="tablist" aria-label="Expense views">
-          {viewTabs.map((tab) => {
-            const active = view === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setView(tab.value)}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-        <TableCreateButton to="/app/finance/expenses/create" label="Record expense" />
-      </div>
-
-      {view === 'summary' ? (
-        <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <ExpenseStatCard
-              label="Total expenses"
-              value={formatCurrency(stats.total, stats.currency)}
-              caption={`${stats.count} expense${stats.count === 1 ? '' : 's'} · ${stats.withInvoiceCount} with invoice`}
-              loading={loading}
-            />
-            <ExpenseStatCard
-              label="This month"
-              value={formatCurrency(stats.thisMonthTotal, stats.currency)}
-              caption={`${stats.thisMonthCount} expense${stats.thisMonthCount === 1 ? '' : 's'}`}
-              loading={loading}
-            />
-            <ExpenseStatCard
-              label="Last month"
-              value={formatCurrency(stats.lastMonthTotal, stats.currency)}
-              caption="Previous calendar month"
-              loading={loading}
-            />
-            <ExpenseStatCard
-              label="Monthly average"
-              value={formatCurrency(stats.monthlyAverage, stats.currency)}
-              caption={`Across ${stats.monthCount} month${stats.monthCount === 1 ? '' : 's'} with expenses`}
-              loading={loading}
-            />
-          </div>
-
-          <AppDataTable<MonthlyExpenseSummary>
-            title="Monthly expenses"
-            toolbar={<TableCount count={monthlyRows.length} noun="month" loading={loading} />}
-            columns={monthlyColumns}
-            data={monthlyRows}
-            getRowKey={(row) => row.key}
-            loading={loading}
-            error={error}
-            emptyMessage="No expenses recorded yet."
-            pageSize={12}
-            pageSizeOptions={[12, 24, 50]}
-          />
-        </>
-      ) : (
-        <AppDataTable<Expense>
-          toolbar={
-            <>
-              <TableToolbarStart>
-                <TableSearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search payee, notes, reference…"
-                  ariaLabel="Search expenses"
-                />
-                <TableFilterSelect
-                  value={category}
-                  onChange={(value) => setCategory(value || 'all')}
-                  options={CATEGORY_FILTER_OPTIONS}
-                  ariaLabel="Filter by category"
-                />
-              </TableToolbarStart>
-              <TableToolbarEnd>
-                <TableCount count={filteredExpenses.length} noun="expense" loading={loading} />
-              </TableToolbarEnd>
-            </>
+    <div className="space-y-4">
+      {upcoming.length > 0 && (
+        <AppDataTable
+          title="Upcoming expected payments"
+          columns={upcomingColumns}
+          data={upcoming}
+          getRowKey={(row, index) => row.id ?? `upcoming-${index}`}
+          getRowClassName={(row) =>
+            row.next_expected_payment_date && row.next_expected_payment_date < today
+              ? 'bg-red-50/50 dark:bg-red-900/10'
+              : row.next_expected_payment_date === today
+                ? 'bg-amber-50/50 dark:bg-amber-900/10'
+                : ''
           }
-          columns={allColumns}
-          data={filteredExpenses}
-          getRowKey={(row, index) => row.id ?? `expense-${index}`}
-          loading={loading}
-          error={error}
-          emptyMessage={search.trim() || category !== 'all' ? 'No expenses match your filters.' : 'No cash expenses yet.'}
-          onRowClick={(row) => {
-            if (row.id != null) navigate(`/app/finance/expenses/${row.id}/edit`);
-          }}
-          pageSize={20}
-          pageSizeOptions={[10, 20, 50]}
+          emptyMessage="No upcoming expected payments."
         />
       )}
-    </div>
-  );
-}
 
-function ExpenseStatCard({
-  label,
-  value,
-  caption,
-  loading,
-}: {
-  label: string;
-  value: string;
-  caption: string;
-  loading: boolean;
-}) {
-  return (
-    <div className="rounded-lg border border-indigo-200/60 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
-      <p className="mb-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">{label}</p>
-      {loading ? (
-        <span className="text-sm text-slate-400">Loading…</span>
-      ) : (
-        <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-200">{value}</p>
+      <AppDataTable<UnifiedExpenseRow>
+        toolbar={
+          <>
+            <TableToolbarStart>
+              <TableSearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search payee, supplier, reference…"
+                ariaLabel="Search expenses"
+              />
+              <TableFilterSelect
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={TYPE_FILTER_OPTIONS}
+                ariaLabel="Filter by type"
+              />
+              <TableFilterSelect
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={STATUS_FILTER_OPTIONS}
+                ariaLabel="Filter by status"
+              />
+            </TableToolbarStart>
+            <TableToolbarEnd>
+              <TableCount count={filteredRows.length} noun="expense" loading={loading} />
+              <TableCreateButton
+                to="/app/finance/bills/record-expense"
+                label="Record supplier bill"
+              />
+              <TableCreateButton to="/app/finance/expenses/create" label="Record expense" />
+            </TableToolbarEnd>
+          </>
+        }
+        columns={columns}
+        data={filteredRows}
+        getRowKey={(row) => row.key}
+        loading={loading}
+        error={error}
+        emptyMessage={
+          search.trim() || typeFilter !== 'all' || statusFilter !== 'all'
+            ? 'No expenses match your filters.'
+            : 'No expenses yet. Record an expense or supplier bill.'
+        }
+        pageSize={20}
+        pageSizeOptions={[10, 20, 50]}
+      />
+
+      {paying && (
+        <form
+          onSubmit={(e) => void submitPayment(e)}
+          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-3 max-w-lg"
+        >
+          <h2 className="text-sm font-semibold">
+            Record payment — {paying.bill_number} ({formatCurrency(paying.total, paying.currency)})
+          </h2>
+          <AppInputLabeled label="Amount *" type="number" min={0.01} step={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          <AppInputLabeled label="Date *" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <AppLabeledSelectInput
+            label="Method"
+            value={method}
+            options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))}
+            onChange={(e) => setMethod(e.target.value)}
+          />
+          <AppInputLabeled label="Reference" value={reference} onChange={(e) => setReference(e.target.value)} />
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : 'Save payment'}
+            </button>
+            <button type="button" className="text-sm text-slate-500" onClick={() => setPaying(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
-      <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{caption}</p>
     </div>
   );
 }

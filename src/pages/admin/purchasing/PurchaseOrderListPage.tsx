@@ -148,14 +148,14 @@ export function PurchaseOrderListPage() {
           </TableToolbarStart>
           <TableToolbarEnd>
             <TableCount count={filteredRows.length} noun="purchase order" loading={loading} />
-            <TableCreateButton to="/app/finance/orders/create" label="New PO" />
+            <TableCreateButton to="/app/documents/purchase-orders/create" label="New PO" />
           </TableToolbarEnd>
         </>
       }
       columns={columns}
       data={filteredRows}
       getRowKey={(row) => String(row.id)}
-      onRowClick={(row) => row.id != null && navigate(`/app/finance/orders/${row.id}`)}
+      onRowClick={(row) => row.id != null && navigate(`/app/documents/purchase-orders/${row.id}`)}
       loading={loading}
       error={error}
       emptyMessage={search.trim() || filterStatus !== 'all' ? 'No purchase orders match your filters.' : 'No purchase orders yet.'}

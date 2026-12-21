@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ExpenseSummarySection } from '@/components/elements/ExpenseSummarySection';
 import { useBillStore } from '@/stores/data/BillStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-import PurchaseOrderService from '@/services/purchaseOrderService';
 import PaymentService from '@/services/paymentService';
 import { BillPaymentService } from '@/services/billService';
 import ExpenseService from '@/services/expenseService';
-import type { BillPayment, PurchaseOrder } from '@/types/purchase';
+import type { BillPayment } from '@/types/purchase';
 import type { Expense } from '@/types/expense';
 import type { Payment } from '@/types/payment';
 import { formatCurrency } from '@/utils/currency';
@@ -25,37 +25,17 @@ export function PaymentsSummaryPage() {
   const bills = useBillStore((s) => s.bills);
   const billsLoading = useBillStore((s) => s.loading);
   const fetchBills = useBillStore((s) => s.fetchBills);
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [billPayments, setBillPayments] = useState<BillPayment[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [expensesLoading, setExpensesLoading] = useState(true);
+  const [expensesError, setExpensesError] = useState<string | null>(null);
   const [cashflowLoading, setCashflowLoading] = useState(true);
 
   useEffect(() => {
     void fetchBills();
   }, [fetchBills, businessId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setOrdersLoading(true);
-    PurchaseOrderService.findAll({
-      where: businessId != null ? { business_id: businessId } : undefined,
-    })
-      .then((data) => {
-        if (!cancelled) setPurchaseOrders(data);
-      })
-      .catch(() => {
-        if (!cancelled) setPurchaseOrders([]);
-      })
-      .finally(() => {
-        if (!cancelled) setOrdersLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [businessId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +62,8 @@ export function PaymentsSummaryPage() {
   useEffect(() => {
     let cancelled = false;
     setCashflowLoading(true);
+    setExpensesLoading(true);
+    setExpensesError(null);
     const where = businessId != null ? { business_id: businessId } : undefined;
     Promise.all([
       BillPaymentService.findAll({ where }),
@@ -92,13 +74,17 @@ export function PaymentsSummaryPage() {
         setBillPayments(billPaymentRows);
         setExpenses(expenseRows);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
         setBillPayments([]);
         setExpenses([]);
+        setExpensesError(err instanceof Error ? err.message : 'Failed to load expenses');
       })
       .finally(() => {
-        if (!cancelled) setCashflowLoading(false);
+        if (!cancelled) {
+          setCashflowLoading(false);
+          setExpensesLoading(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -121,28 +107,20 @@ export function PaymentsSummaryPage() {
       ),
     [payments],
   );
-  const orderedByCurrency = useMemo(() => sumByCurrency(purchaseOrders), [purchaseOrders]);
   const paidByCurrency = useMemo(() => sumByCurrency(paidBills), [paidBills]);
   const outstandingByCurrency = useMemo(() => sumByCurrency(outstandingBills), [outstandingBills]);
 
-  const loading = billsLoading || ordersLoading;
+  const loading = billsLoading || paymentsLoading || cashflowLoading;
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <SummaryCard
           label="Payments received"
           tone="indigo"
           totals={receivedByCurrency}
           caption={`${payments.length} customer payment${payments.length === 1 ? '' : 's'}`}
           loading={paymentsLoading}
-        />
-        <SummaryCard
-          label="Total ordered"
-          tone="amber"
-          totals={orderedByCurrency}
-          caption={`${purchaseOrders.length} purchase order${purchaseOrders.length === 1 ? '' : 's'}`}
-          loading={loading}
         />
         <SummaryCard
           label="Paid bills"
@@ -164,8 +142,17 @@ export function PaymentsSummaryPage() {
         payments={payments}
         billPayments={billPayments}
         expenses={expenses}
-        loading={billsLoading || ordersLoading || paymentsLoading || cashflowLoading}
+        loading={loading}
       />
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Expenses</h2>
+        <ExpenseSummarySection
+          expenses={expenses}
+          loading={expensesLoading || cashflowLoading}
+          error={expensesError}
+        />
+      </div>
     </div>
   );
 }

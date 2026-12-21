@@ -66,7 +66,6 @@ const PaymentsSummaryPage = lazy(() => import('@pages/admin/purchasing/PaymentsS
 const PurchaseOrderListPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderListPage').then((m) => ({ default: m.PurchaseOrderListPage })));
 const PurchaseOrderFormPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderFormPage').then((m) => ({ default: m.PurchaseOrderFormPage })));
 const PurchaseOrderDetailPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderDetailPage').then((m) => ({ default: m.PurchaseOrderDetailPage })));
-const BillsPage = lazy(() => import('@pages/admin/purchasing/BillsPage').then((m) => ({ default: m.BillsPage })));
 const RecordExpensePage = lazy(() => import('@pages/admin/purchasing/RecordExpensePage').then((m) => ({ default: m.RecordExpensePage })));
 const ExpensesPage = lazy(() => import('@pages/admin/purchasing/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
 const ExpenseFormPage = lazy(() => import('@pages/admin/purchasing/ExpenseFormPage').then((m) => ({ default: m.ExpenseFormPage })));
@@ -147,6 +146,16 @@ function LegacyFinanceRedirect() {
   } else if (target.startsWith('/app/payments/')) {
     target = `/app/finance/payments/${target.slice('/app/payments/'.length)}`;
   }
+  return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
+}
+
+/** Redirects legacy Finance purchase-order URLs to the Documents purchase-order routes. */
+function LegacyFinanceOrdersRedirect() {
+  const location = useLocation();
+  const suffix = location.pathname.replace(/^\/app\/finance\/orders\/?/, '');
+  const target = suffix
+    ? `/app/documents/purchase-orders/${suffix}`
+    : '/app/documents/purchase-orders';
   return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
 }
 
@@ -323,27 +332,29 @@ function App() {
                 <Route path="credit-notes" element={<InvoiceList documentKind="credit_note" />} />
                 <Route path="signing" element={<SigningDocumentList />} />
                 <Route path="received" element={<ReceivedDocumentsTab />} />
+                <Route path="purchase-orders" element={<PurchaseOrderListPage />} />
                 <Route path="trash" element={<DocumentsTrashPage />} />
               </Route>
               <Route path="documents/signing/new" element={<SigningDocumentFormPage />} />
               <Route path="documents/signing/:id" element={<SigningDocumentDetailPage />} />
               <Route path="documents/signing/:id/edit" element={<SigningDocumentFormPage />} />
+              <Route path="documents/purchase-orders/create" element={<PurchaseOrderFormPage />} />
+              <Route path="documents/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
+              <Route path="documents/purchase-orders/:id/edit" element={<PurchaseOrderFormPage />} />
               <Route path="finance" element={<FinancePage />}>
                 <Route index element={<Navigate to="summary" replace />} />
                 <Route path="summary" element={<PaymentsSummaryPage />} />
                 <Route path="payments" element={<PaymentsPage />} />
-                <Route path="bills" element={<BillsPage />} />
+                <Route path="bills" element={<Navigate to="/app/finance/expenses" replace />} />
                 <Route path="expenses" element={<ExpensesPage />} />
-                <Route path="orders" element={<PurchaseOrderListPage />} />
               </Route>
               <Route path="finance/payments/create" element={<PaymentFormPage />} />
               <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
-              <Route path="finance/orders/create" element={<PurchaseOrderFormPage />} />
-              <Route path="finance/orders/:id" element={<PurchaseOrderDetailPage />} />
-              <Route path="finance/orders/:id/edit" element={<PurchaseOrderFormPage />} />
               <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />
               <Route path="finance/expenses/create" element={<ExpenseFormPage />} />
               <Route path="finance/expenses/:id/edit" element={<ExpenseFormPage />} />
+              <Route path="finance/orders" element={<LegacyFinanceOrdersRedirect />} />
+              <Route path="finance/orders/*" element={<LegacyFinanceOrdersRedirect />} />
               {/* Legacy Payments / Purchasing URLs redirect into Finance */}
               <Route path="purchasing/*" element={<LegacyFinanceRedirect />} />
               <Route path="payments/*" element={<LegacyFinanceRedirect />} />

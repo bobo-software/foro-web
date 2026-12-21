@@ -207,7 +207,7 @@ export function RecordExpensePage() {
       });
       toast.success('Supplier bill recorded');
       if (!addAnotherRef.current) {
-        navigate('/app/finance/bills');
+        navigate('/app/finance/expenses');
         return;
       }
       // Keep supplier, date, method and reference; reset the rest from the (now updated) supplier.

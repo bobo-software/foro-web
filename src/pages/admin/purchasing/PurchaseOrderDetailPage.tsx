@@ -86,7 +86,7 @@ export function PurchaseOrderDetailPage() {
       const result = await PurchaseOrderService.receive(po.id, dueDate || undefined);
       setPo(result.purchaseOrder);
       toast.success('Purchase order received — a bill was created');
-      navigate('/app/finance/bills');
+      navigate('/app/finance/expenses');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not receive this purchase order');
     } finally {
@@ -150,7 +150,7 @@ export function PurchaseOrderDetailPage() {
           <div>
             <dt className="text-slate-500">Bill</dt>
             <dd>
-              <Link className="text-indigo-600 no-underline" to="/app/finance/bills">
+              <Link className="text-indigo-600 no-underline" to="/app/finance/expenses">
                 {bill.bill_number} ({bill.status})
               </Link>
             </dd>
@@ -199,7 +199,7 @@ export function PurchaseOrderDetailPage() {
 
       {po.status !== 'received' && po.status !== 'cancelled' && (
         <Link
-          to={`/app/finance/orders/${po.id}/edit`}
+          to={`/app/documents/purchase-orders/${po.id}/edit`}
           className="inline-block text-sm text-indigo-600 dark:text-indigo-400 no-underline"
         >
           Edit purchase order

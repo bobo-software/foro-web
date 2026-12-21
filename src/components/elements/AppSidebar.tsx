@@ -36,8 +36,8 @@ const FINANCE_ITEMS = [
   },
   {
     label: 'Expenses',
-    path: '/app/finance/bills',
-    prefixes: ['/app/finance/bills', '/app/finance/expenses', '/app/finance/orders'],
+    path: '/app/finance/expenses',
+    prefixes: ['/app/finance/expenses', '/app/finance/bills'],
   },
 ] as const;
 

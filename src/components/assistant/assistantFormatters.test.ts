@@ -47,7 +47,7 @@ describe('assistantFormatters action labels and links', () => {
       resultEntityType: 'purchase_order',
       resultEntityId: 42,
     });
-    expect(deriveActionLink(po)).toBe('/app/finance/orders/42');
+    expect(deriveActionLink(po)).toBe('/app/documents/purchase-orders/42');
     expect(actionLinkLabel(po)).toBe('Open purchase order');
 
     const cn = action({
