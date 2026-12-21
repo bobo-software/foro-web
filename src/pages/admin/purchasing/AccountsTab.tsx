@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LuHistory, LuPencil, LuPlus, LuRotateCcw, LuArchive, LuX } from 'react-icons/lu';
+import { LuPlus, LuX } from 'react-icons/lu';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import {
   TableCount,
@@ -16,13 +16,7 @@ import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
 import { useAccountStore } from '@/stores/data/AccountStore';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
-import type {
-  Account,
-  AccountPayPlan,
-  AccountPayStatus,
-  AccountTransaction,
-  AccountType,
-} from '@/types/account';
+import type { Account, AccountPayPlan, AccountPayStatus, AccountType } from '@/types/account';
 import { ACCOUNT_TYPE_OPTIONS } from '@/types/account';
 import { formatCurrency } from '@/utils/currency';
 import { formatCalendarDate } from '@/utils/recurrence';
@@ -104,6 +98,7 @@ const EMPTY_FORM: AccountFormState = {
 };
 
 export function AccountsTab() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefillHandled = useRef(false);
   const accounts = useAccountStore((s) => s.accounts);
@@ -115,8 +110,6 @@ export function AccountsTab() {
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
   const fetchPayPlan = useAccountStore((s) => s.fetchPayPlan);
   const createAccount = useAccountStore((s) => s.createAccount);
-  const updateAccount = useAccountStore((s) => s.updateAccount);
-  const getTransactions = useAccountStore((s) => s.getTransactions);
   const suppliers = useSupplierStore((s) => s.suppliers);
   const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers);
 
@@ -124,12 +117,8 @@ export function AccountsTab() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('active');
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Account | null>(null);
   const [form, setForm] = useState<AccountFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [historyAccount, setHistoryAccount] = useState<Account | null>(null);
-  const [historyRows, setHistoryRows] = useState<AccountTransaction[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     void fetchAccounts();
@@ -145,7 +134,6 @@ export function AccountsTab() {
     const supplier = suppliers.find((item) => item.id === supplierIdParam);
     if (!supplier) return;
     prefillHandled.current = true;
-    setEditing(null);
     setForm({
       ...EMPTY_FORM,
       name: supplier.name,
@@ -249,31 +237,12 @@ export function AccountsTab() {
   );
 
   function openCreate() {
-    setEditing(null);
     setForm(EMPTY_FORM);
-    setFormOpen(true);
-  }
-
-  function openEdit(account: Account) {
-    setEditing(account);
-    setForm({
-      name: account.name,
-      type: (ACCOUNT_TYPE_OPTIONS.some((o) => o.value === account.type)
-        ? account.type
-        : 'other') as AccountType,
-      currency: account.currency || 'ZAR',
-      supplierId: account.supplierId != null ? String(account.supplierId) : '',
-      balance: String(account.balance),
-      monthlyPayment: account.monthlyPayment != null ? String(account.monthlyPayment) : '',
-      paymentDay: account.paymentDay != null ? String(account.paymentDay) : '',
-      notes: account.notes ?? '',
-    });
     setFormOpen(true);
   }
 
   function closeForm() {
     setFormOpen(false);
-    setEditing(null);
     setForm(EMPTY_FORM);
   }
 
@@ -284,7 +253,7 @@ export function AccountsTab() {
       supplierId: value,
       name: current.name.trim() || !supplier ? current.name : supplier.name,
       type:
-        !editing && supplier && (current.type === 'loan' || current.type === 'other')
+        supplier && (current.type === 'loan' || current.type === 'other')
           ? 'supplier_account'
           : current.type,
     }));
@@ -329,42 +298,14 @@ export function AccountsTab() {
         paymentDay,
         notes: form.notes.trim() || null,
       };
-      if (editing) {
-        await updateAccount(editing.id, payload);
-        toast.success('Account updated');
-      } else {
-        await createAccount(payload);
-        toast.success('Account added');
-      }
+      await createAccount(payload);
+      toast.success('Account added');
       await fetchPayPlan();
       closeForm();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not save the account');
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function toggleArchive(account: Account) {
-    try {
-      await updateAccount(account.id, { isArchived: !account.isArchived });
-      await fetchPayPlan();
-      toast.success(account.isArchived ? 'Account restored' : 'Account archived');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not update the account');
-    }
-  }
-
-  async function openHistory(account: Account) {
-    setHistoryAccount(account);
-    setHistoryLoading(true);
-    try {
-      setHistoryRows(await getTransactions(account.id));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load account history');
-      setHistoryRows([]);
-    } finally {
-      setHistoryLoading(false);
     }
   }
 
@@ -502,112 +443,8 @@ export function AccountsTab() {
         cellClassName: 'font-semibold tabular-nums text-slate-800 dark:text-slate-100 whitespace-nowrap',
         render: (row) => formatCurrency(row.balance, row.currency),
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        render: (row) => (
-          <div className="flex flex-wrap items-center justify-end gap-2.5">
-            {!row.isArchived ? (
-              <Link
-                to={`/app/finance/expenses/create?account_id=${row.id}`}
-                className="text-xs font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
-              >
-                Record payment
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void openHistory(row)}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100"
-            >
-              <LuHistory className="h-3 w-3" /> History
-            </button>
-            <button
-              type="button"
-              onClick={() => openEdit(row)}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100"
-            >
-              <LuPencil className="h-3 w-3" /> Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => void toggleArchive(row)}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              {row.isArchived ? (
-                <>
-                  <LuRotateCcw className="h-3 w-3" /> Restore
-                </>
-              ) : (
-                <>
-                  <LuArchive className="h-3 w-3" /> Archive
-                </>
-              )}
-            </button>
-          </div>
-        ),
-      },
     ],
-    [getTransactions, supplierNameById],
-  );
-
-  const historyColumns = useMemo<AppDataTableColumn<AccountTransaction>[]>(
-    () => [
-      {
-        id: 'date',
-        header: 'Date',
-        cellClassName: 'text-slate-600 dark:text-slate-300 whitespace-nowrap',
-        render: (row) => formatCalendarDate(row.date),
-      },
-      {
-        id: 'kind',
-        header: 'Type',
-        render: (row) => (
-          <span
-            className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-              row.kind === 'payment'
-                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
-                : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-            }`}
-          >
-            {row.kind}
-          </span>
-        ),
-      },
-      {
-        id: 'details',
-        header: 'Details',
-        cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => {
-          const parts = [
-            row.expensePayee ?? row.notes,
-            row.expenseReference ?? row.reference,
-          ].filter(Boolean);
-          return parts.join(' · ') || '—';
-        },
-      },
-      {
-        id: 'amount',
-        header: 'Amount',
-        align: 'right',
-        cellClassName: 'font-medium tabular-nums whitespace-nowrap',
-        render: (row) => (
-          <span
-            className={
-              row.kind === 'payment'
-                ? 'text-rose-600 dark:text-rose-400'
-                : row.amount >= 0
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
-            }
-          >
-            {row.kind === 'payment' ? '−' : row.amount >= 0 ? '+' : '−'}
-            {formatCurrency(Math.abs(row.amount), historyAccount?.currency ?? 'ZAR')}
-          </span>
-        ),
-      },
-    ],
-    [historyAccount?.currency],
+    [supplierNameById],
   );
 
   function renderTotals(totals: Map<string, number>, loadingState = false) {
@@ -699,7 +536,7 @@ export function AccountsTab() {
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {editing ? `Edit ${editing.name}` : 'Add account'}
+              Add account
             </h2>
             <button
               type="button"
@@ -737,7 +574,7 @@ export function AccountsTab() {
               placeholder="ZAR"
             />
             <AppInputLabeled
-              label={editing ? 'Current balance *' : 'Starting balance *'}
+              label="Starting balance *"
               type="number"
               min={0}
               step={0.01}
@@ -765,11 +602,6 @@ export function AccountsTab() {
               placeholder="Day of month, e.g. 25"
             />
           </div>
-          {editing ? (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Changing the balance records a manual adjustment in the account history.
-            </p>
-          ) : null}
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             Monthly payment and payment day power the “Payments to make this month” guide above.
           </p>
@@ -786,38 +618,13 @@ export function AccountsTab() {
               disabled={saving}
               className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
             >
-              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add account'}
+              {saving ? 'Saving…' : 'Add account'}
             </button>
             <button type="button" onClick={closeForm} className="text-sm text-slate-500 dark:text-slate-400">
               Cancel
             </button>
           </div>
         </form>
-      ) : null}
-
-      {historyAccount ? (
-        <AppDataTable<AccountTransaction>
-          title={`Account history — ${historyAccount.name}`}
-          toolbar={
-            <TableToolbarEnd>
-              <TableCount count={historyRows.length} noun="entry" loading={historyLoading} />
-              <button
-                type="button"
-                onClick={() => setHistoryAccount(null)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-              >
-                Close
-              </button>
-            </TableToolbarEnd>
-          }
-          columns={historyColumns}
-          data={historyRows}
-          getRowKey={(row) => row.id}
-          loading={historyLoading}
-          emptyMessage="No payments or adjustments recorded yet."
-          pageSize={10}
-          pageSizeOptions={[10, 25, 50]}
-        />
       ) : null}
 
       <AppDataTable<Account>
@@ -859,6 +666,7 @@ export function AccountsTab() {
         columns={columns}
         data={filteredAccounts}
         getRowKey={(row) => row.id}
+        onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
         loading={loading}
         error={error}
         emptyMessage={

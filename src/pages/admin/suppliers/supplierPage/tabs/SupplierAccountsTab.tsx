@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import {
   TableCount,
@@ -19,6 +19,7 @@ function typeLabel(type: string) {
 }
 
 export function SupplierAccountsTab({ supplier }: SupplierTabProps) {
+  const navigate = useNavigate();
   const accounts = useAccountStore((s) => s.accounts);
   const loading = useAccountStore((s) => s.loading);
   const payPlan = useAccountStore((s) => s.payPlan);
@@ -97,26 +98,6 @@ export function SupplierAccountsTab({ supplier }: SupplierTabProps) {
         cellClassName: 'font-semibold tabular-nums text-slate-800 dark:text-slate-100 whitespace-nowrap',
         render: (row) => formatCurrency(row.balance, row.currency),
       },
-      {
-        id: 'action',
-        header: '',
-        render: (row) => {
-          if (row.isArchived || row.balance <= 0) return null;
-          const plan = planById.get(row.id);
-          const amount =
-            plan && plan.remainingThisMonth > 0.004
-              ? `&amount=${plan.remainingThisMonth.toFixed(2)}`
-              : '';
-          return (
-            <Link
-              to={`/app/finance/expenses/create?account_id=${row.id}${amount}`}
-              className="whitespace-nowrap text-xs font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
-            >
-              Record payment
-            </Link>
-          );
-        },
-      },
     ],
     [planById],
   );
@@ -143,6 +124,7 @@ export function SupplierAccountsTab({ supplier }: SupplierTabProps) {
       columns={columns}
       data={linkedAccounts}
       getRowKey={(row) => row.id}
+      onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
       loading={loading}
       emptyMessage="No accounts linked to this supplier yet. Add one to track what you owe and monthly payments."
       pageSize={10}
