@@ -62,16 +62,17 @@ function toApiBody(data: Partial<CreateExpenseDto>): Record<string, unknown> {
   return body;
 }
 
+const API_MAX_PAGE_SIZE = 200;
+
 export class ExpenseService {
-  static async findAll(params?: {
-    where?: Record<string, unknown>;
-    limit?: number;
-    offset?: number;
-  }): Promise<Expense[]> {
-    const where = (params?.where ?? {}) as Record<string, unknown>;
+  private static async fetchPage(
+    where: Record<string, unknown>,
+    limit: number,
+    offset: number,
+  ): Promise<Expense[]> {
     const response = await foroApiClient.get<ApiExpenseRow[]>(BASE, {
-      limit: params?.limit ?? 200,
-      offset: params?.offset ?? 0,
+      limit,
+      offset,
       ...((where.business_id ?? where.businessId) !== undefined && {
         businessId: where.business_id ?? where.businessId,
       }),
@@ -81,6 +82,26 @@ export class ExpenseService {
       }),
     });
     return (response.data ?? []).map(fromApi);
+  }
+
+  static async findAll(params?: {
+    where?: Record<string, unknown>;
+    limit?: number;
+    offset?: number;
+  }): Promise<Expense[]> {
+    const where = (params?.where ?? {}) as Record<string, unknown>;
+    if (params?.limit != null) {
+      return ExpenseService.fetchPage(where, params.limit, params.offset ?? 0);
+    }
+    const all: Expense[] = [];
+    let offset = params?.offset ?? 0;
+    for (let page = 0; page < 100; page += 1) {
+      const rows = await ExpenseService.fetchPage(where, API_MAX_PAGE_SIZE, offset);
+      all.push(...rows);
+      if (rows.length < API_MAX_PAGE_SIZE) break;
+      offset += rows.length;
+    }
+    return all;
   }
 
   static async findById(id: number): Promise<Expense | null> {
