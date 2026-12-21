@@ -35,12 +35,12 @@ export function AccountsPage() {
     accountId != null
       ? [
           { label: 'Details', path: `/app/finance/accounts/${accountId}`, isActive: !editMatch && !paymentsMatch },
-          { label: 'Edit', path: `/app/finance/accounts/${accountId}/edit`, isActive: Boolean(editMatch) },
           {
             label: 'Payments',
             path: `/app/finance/accounts/${accountId}/payments`,
             isActive: Boolean(paymentsMatch),
           },
+          { label: 'Edit', path: `/app/finance/accounts/${accountId}/edit`, isActive: Boolean(editMatch) },
         ]
       : [
           { label: 'Accounts', path: '/app/finance/accounts', isActive: !isNew },

@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { LuArchive, LuPencil, LuRotateCcw } from 'react-icons/lu';
+import { LuPencil } from 'react-icons/lu';
 import { useAccountStore } from '@/stores/data/AccountStore';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
 import type { Account, AccountPayStatus } from '@/types/account';
@@ -46,10 +45,8 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
   const payPlan = useAccountStore((s) => s.payPlan);
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
   const fetchPayPlan = useAccountStore((s) => s.fetchPayPlan);
-  const updateAccount = useAccountStore((s) => s.updateAccount);
   const suppliers = useSupplierStore((s) => s.suppliers);
   const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers);
-  const [updating, setUpdating] = useState(false);
 
   const account: Account | null = accounts.find((item) => item.id === accountId) ?? null;
   const plan = payPlan.find((item) => item.id === accountId) ?? null;
@@ -64,20 +61,6 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
     () => suppliers.find((item) => item.id === account?.supplierId) ?? null,
     [account?.supplierId, suppliers],
   );
-
-  async function toggleArchive() {
-    if (!account) return;
-    setUpdating(true);
-    try {
-      await updateAccount(account.id, { isArchived: !account.isArchived });
-      await fetchPayPlan();
-      toast.success(account.isArchived ? 'Account restored' : 'Account archived');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not update the account');
-    } finally {
-      setUpdating(false);
-    }
-  }
 
   if (!account) {
     return (
@@ -144,22 +127,6 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
             >
               <LuPencil className="h-3 w-3" /> Edit
             </Link>
-            <button
-              type="button"
-              onClick={() => void toggleArchive()}
-              disabled={updating}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              {account.isArchived ? (
-                <>
-                  <LuRotateCcw className="h-3 w-3" /> Restore
-                </>
-              ) : (
-                <>
-                  <LuArchive className="h-3 w-3" /> Archive
-                </>
-              )}
-            </button>
           </div>
         </div>
       </div>

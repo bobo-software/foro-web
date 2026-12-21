@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { LuArchive, LuRotateCcw } from 'react-icons/lu';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
@@ -69,6 +70,7 @@ export function AccountForm({
         },
   );
   const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
 
   useEffect(() => {
     void fetchSuppliers();
@@ -165,6 +167,21 @@ export function AccountForm({
     }
   }
 
+
+  async function toggleArchive() {
+    if (!account) return;
+    setArchiving(true);
+    try {
+      await updateAccount(account.id, { isArchived: !account.isArchived });
+      await fetchPayPlan();
+      toast.success(account.isArchived ? 'Account restored' : 'Account archived');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update the account');
+    } finally {
+      setArchiving(false);
+    }
+  }
+
   return (
     <form
       onSubmit={(e) => void handleSubmit(e)}
@@ -242,10 +259,10 @@ export function AccountForm({
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
         Monthly payment and payment day power the “Payments to make this month” guide.
       </p>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || archiving}
           className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
         >
           {saving ? 'Saving…' : account ? 'Save changes' : 'Add account'}
@@ -256,6 +273,24 @@ export function AccountForm({
         >
           Cancel
         </Link>
+        {account ? (
+          <button
+            type="button"
+            onClick={() => void toggleArchive()}
+            disabled={saving || archiving}
+            className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            {account.isArchived ? (
+              <>
+                <LuRotateCcw className="h-3.5 w-3.5" /> Restore account
+              </>
+            ) : (
+              <>
+                <LuArchive className="h-3.5 w-3.5" /> Archive account
+              </>
+            )}
+          </button>
+        ) : null}
       </div>
     </form>
   );
