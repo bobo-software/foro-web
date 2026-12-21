@@ -42,10 +42,7 @@ export function AccountsPage() {
           },
           { label: 'Edit', path: `/app/finance/expenses/accounts/${accountId}/edit`, isActive: Boolean(editMatch) },
         ]
-      : [
-          { label: 'Accounts', path: '/app/finance/expenses/accounts', isActive: !isNew },
-          { label: 'Add account', path: '/app/finance/expenses/accounts/new', isActive: isNew },
-        ];
+      : [];
 
   const supplierParam = searchParams.get('supplier_id');
   const initialSupplierId = supplierParam ? Number(supplierParam) : null;
@@ -85,20 +82,23 @@ export function AccountsPage() {
     content = <AccountsTab />;
   }
 
+  if (!isNew && accountId == null) {
+    // List view lives inside Expenses → Accounts; no nested account tabs here.
+    return <AccountsTab />;
+  }
+
   return (
     <div className="space-y-2">
-      {accountId != null ? (
-        <div>
-          <Link
-            to="/app/finance/expenses/accounts"
-            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
-          >
-            <LuArrowLeft className="h-3.5 w-3.5" /> All accounts
-          </Link>
-        </div>
-      ) : null}
+      <div>
+        <Link
+          to="/app/finance/expenses/accounts"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 no-underline shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          <LuArrowLeft className="h-3.5 w-3.5" /> Back to expenses
+        </Link>
+      </div>
 
-      <PageTabs ariaLabel="Accounts sections" tabs={tabs} />
+      {tabs.length > 0 ? <PageTabs ariaLabel="Accounts sections" tabs={tabs} /> : null}
 
       {content}
     </div>

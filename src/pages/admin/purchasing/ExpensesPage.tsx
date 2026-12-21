@@ -621,9 +621,12 @@ export function ExpensesPage() {
   const location = useLocation();
   const normalizedPath = location.pathname.replace(/\/+$/, '');
   const isSummary = normalizedPath === '/app/finance/expenses/summary';
-  const isAccounts =
-    normalizedPath === '/app/finance/expenses/accounts' ||
-    normalizedPath.startsWith('/app/finance/expenses/accounts/');
+  const isAccounts = normalizedPath === '/app/finance/expenses/accounts';
+  const isAccountsSubpage = normalizedPath.startsWith('/app/finance/expenses/accounts/');
+
+  if (isAccountsSubpage) {
+    return <AccountsPage />;
+  }
 
   return (
     <div className="space-y-4">
