@@ -61,7 +61,6 @@ const DocumentsTrashPage = lazy(() => import('@pages/admin/DocumentsTrashPage').
 const SigningDocumentList = lazy(() => import('@pages/admin/signing/SigningDocumentList').then((m) => ({ default: m.SigningDocumentList })));
 const SigningDocumentFormPage = lazy(() => import('@pages/admin/signing/SigningDocumentFormPage').then((m) => ({ default: m.SigningDocumentFormPage })));
 const SigningDocumentDetailPage = lazy(() => import('@pages/admin/signing/SigningDocumentDetailPage').then((m) => ({ default: m.SigningDocumentDetailPage })));
-const FinancePage = lazy(() => import('@pages/admin/finance/FinancePage').then((m) => ({ default: m.FinancePage })));
 const PaymentsSummaryPage = lazy(() => import('@pages/admin/purchasing/PaymentsSummaryPage').then((m) => ({ default: m.PaymentsSummaryPage })));
 const PurchaseOrderListPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderListPage').then((m) => ({ default: m.PurchaseOrderListPage })));
 const PurchaseOrderFormPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderFormPage').then((m) => ({ default: m.PurchaseOrderFormPage })));
@@ -341,13 +340,11 @@ function App() {
               <Route path="documents/purchase-orders/create" element={<PurchaseOrderFormPage />} />
               <Route path="documents/purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
               <Route path="documents/purchase-orders/:id/edit" element={<PurchaseOrderFormPage />} />
-              <Route path="finance" element={<FinancePage />}>
-                <Route index element={<Navigate to="summary" replace />} />
-                <Route path="summary" element={<PaymentsSummaryPage />} />
-                <Route path="payments" element={<PaymentsPage />} />
-                <Route path="bills" element={<Navigate to="/app/finance/expenses" replace />} />
-                <Route path="expenses" element={<ExpensesPage />} />
-              </Route>
+              <Route path="finance" element={<Navigate to="/app/finance/payments" replace />} />
+              <Route path="finance/summary" element={<PaymentsSummaryPage />} />
+              <Route path="finance/payments" element={<PaymentsPage />} />
+              <Route path="finance/bills" element={<Navigate to="/app/finance/expenses" replace />} />
+              <Route path="finance/expenses" element={<ExpensesPage />} />
               <Route path="finance/payments/create" element={<PaymentFormPage />} />
               <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
               <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />

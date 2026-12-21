@@ -56,6 +56,7 @@ type NavGroupConfig = {
   icon: React.ReactNode;
   rootPath: string;
   isGroupRoute: boolean;
+  toggleOnly?: boolean;
   open: boolean;
   onOpen: () => void;
   onToggle: () => void;
@@ -153,12 +154,31 @@ const AppSidebar = () => {
     icon,
     rootPath,
     isGroupRoute,
+    toggleOnly = false,
     open,
     onOpen,
     onToggle,
     items,
   }: NavGroupConfig) => {
     if (collapsed) {
+      if (toggleOnly) {
+        return (
+          <button
+            type="button"
+            title={label}
+            aria-label={label}
+            onClick={() => {
+              setCollapsed(false);
+              onOpen();
+            }}
+            className={`flex w-full cursor-pointer items-center justify-center rounded-lg px-0 py-2 transition-colors ${
+              isGroupRoute ? activeCls : inactiveCls
+            }`}
+          >
+            <span className="w-4 h-4 shrink-0">{icon}</span>
+          </button>
+        );
+      }
       return (
         <Link
           to={rootPath}
@@ -180,16 +200,30 @@ const AppSidebar = () => {
     return (
       <div>
         <div className="flex items-center gap-0.5">
-          <Link
-            to={rootPath}
-            onClick={onOpen}
-            className={`flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-              isGroupRoute ? activeCls : inactiveCls
-            }`}
-          >
-            <span className="w-4 h-4 shrink-0">{icon}</span>
-            <span className="truncate">{label}</span>
-          </Link>
+          {toggleOnly ? (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={open}
+              className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                isGroupRoute ? activeCls : inactiveCls
+              }`}
+            >
+              <span className="w-4 h-4 shrink-0">{icon}</span>
+              <span className="truncate">{label}</span>
+            </button>
+          ) : (
+            <Link
+              to={rootPath}
+              onClick={onOpen}
+              className={`flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                isGroupRoute ? activeCls : inactiveCls
+              }`}
+            >
+              <span className="w-4 h-4 shrink-0">{icon}</span>
+              <span className="truncate">{label}</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={onToggle}
@@ -344,8 +378,9 @@ const AppSidebar = () => {
         {renderNavGroup({
           label: 'Finance',
           icon: <LuWallet className="w-4 h-4" />,
-          rootPath: '/app/finance/summary',
+          rootPath: '/app/finance/payments',
           isGroupRoute: isFinanceRoute,
+          toggleOnly: true,
           open: financeOpen,
           onOpen: () => {
             setFinanceOpen(true);
