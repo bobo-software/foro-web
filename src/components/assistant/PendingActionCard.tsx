@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import {
   LuCheck,
@@ -486,6 +487,7 @@ function ExpenseForm({
       reference: state.reference,
       notes: state.notes,
       currency,
+      ...(payload.accountId != null ? { accountId: payload.accountId } : {}),
       ...(payload.receiptAttachmentId != null
         ? { receiptAttachmentId: payload.receiptAttachmentId }
         : {}),
@@ -494,6 +496,12 @@ function ExpenseForm({
 
   return (
     <div className="mt-3 space-y-2.5">
+      {asString(payload.accountName) ? (
+        <p className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 px-2.5 py-1.5 text-[11px] text-indigo-700 dark:text-indigo-300">
+          Pays towards account: <strong>{asString(payload.accountName)}</strong> — its balance and
+          payment history will update.
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className={labelTextCls}>Date</span>
@@ -1392,6 +1400,9 @@ function ReadOnlySummary({ action }: { action: AssistantAction }) {
           </span>
         </div>
         {asString(payload.notes) && <p>{asString(payload.notes)}</p>}
+        {asString(payload.accountName) && (
+          <p>Account payment: {asString(payload.accountName)}</p>
+        )}
       </div>
     );
   }
@@ -1537,6 +1548,23 @@ export function PendingActionCard({
     setLocalError(null);
     try {
       await confirmAction(action.id, payload);
+      const successMessage =
+        action.kind === 'account_update'
+          ? 'Account update confirmed'
+          : action.kind === 'mark_invoice_paid'
+            ? 'Payment confirmed'
+            : action.kind === 'expense'
+              ? 'Expense confirmed'
+              : action.kind === 'bill'
+                ? 'Supplier bill confirmed'
+                : action.kind === 'purchase_order'
+                  ? 'Purchase order confirmed'
+                  : action.kind === 'invoice_update'
+                    ? 'Invoice update confirmed'
+                    : action.kind === 'quotation_update'
+                      ? 'Quotation update confirmed'
+                      : 'Confirmation saved';
+      toast.success(successMessage);
     } catch (error) {
       setLocalError(errorMessageFrom(error, 'Could not save that record.'));
     } finally {
