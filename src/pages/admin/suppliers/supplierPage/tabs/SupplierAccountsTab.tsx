@@ -115,7 +115,7 @@ export function SupplierAccountsTab({ supplier }: SupplierTabProps) {
           <TableToolbarEnd>
             <TableCount count={linkedAccounts.length} noun="account" loading={loading} />
             <TableCreateButton
-              to={`/app/finance/expenses/accounts?supplier_id=${supplier.id}&add=1`}
+              to={`/app/finance/accounts/new?supplier_id=${supplier.id}`}
               label="Add account"
             />
           </TableToolbarEnd>
@@ -124,7 +124,7 @@ export function SupplierAccountsTab({ supplier }: SupplierTabProps) {
       columns={columns}
       data={linkedAccounts}
       getRowKey={(row) => row.id}
-      onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
+      onRowClick={(row) => navigate(`/app/finance/accounts/${row.id}`)}
       loading={loading}
       emptyMessage="No accounts linked to this supplier yet. Add one to track what you owe and monthly payments."
       pageSize={10}

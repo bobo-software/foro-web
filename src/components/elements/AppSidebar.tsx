@@ -39,6 +39,11 @@ const FINANCE_ITEMS = [
     path: '/app/finance/expenses',
     prefixes: ['/app/finance/expenses', '/app/finance/bills'],
   },
+  {
+    label: 'Accounts',
+    path: '/app/finance/accounts',
+    prefixes: ['/app/finance/accounts'],
+  },
 ] as const;
 
 function matchesPath(pathname: string, path: string) {

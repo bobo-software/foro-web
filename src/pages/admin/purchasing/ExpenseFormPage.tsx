@@ -267,7 +267,7 @@ export function ExpenseFormPage() {
                 <>
                   {' '}
                   <Link
-                    to="/app/finance/expenses/accounts"
+                    to="/app/finance/accounts/new"
                     className="font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
                   >
                     Add an account

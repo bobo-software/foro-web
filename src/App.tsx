@@ -67,6 +67,7 @@ const PurchaseOrderFormPage = lazy(() => import('@pages/admin/purchasing/Purchas
 const PurchaseOrderDetailPage = lazy(() => import('@pages/admin/purchasing/PurchaseOrderDetailPage').then((m) => ({ default: m.PurchaseOrderDetailPage })));
 const RecordExpensePage = lazy(() => import('@pages/admin/purchasing/RecordExpensePage').then((m) => ({ default: m.RecordExpensePage })));
 const ExpensesPage = lazy(() => import('@pages/admin/purchasing/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
+const AccountsPage = lazy(() => import('@pages/admin/purchasing/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const ExpenseFormPage = lazy(() => import('@pages/admin/purchasing/ExpenseFormPage').then((m) => ({ default: m.ExpenseFormPage })));
 const ExpenseCreatePage = lazy(() => import('@pages/admin/purchasing/ExpenseCreatePage').then((m) => ({ default: m.ExpenseCreatePage })));
 const PayrollPage = lazy(() => import('@pages/admin/payroll/PayrollPage').then((m) => ({ default: m.PayrollPage })));
@@ -146,6 +147,14 @@ function LegacyFinanceRedirect() {
   } else if (target.startsWith('/app/payments/')) {
     target = `/app/finance/payments/${target.slice('/app/payments/'.length)}`;
   }
+  return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
+}
+
+/** Redirects legacy Expenses → Accounts URLs to the dedicated Accounts page. */
+function LegacyExpenseAccountsRedirect() {
+  const location = useLocation();
+  const suffix = location.pathname.replace(/^\/app\/finance\/expenses\/accounts\/?/, '');
+  const target = suffix ? `/app/finance/accounts/${suffix}` : '/app/finance/accounts';
   return <Navigate to={`${target}${location.search}${location.hash}`} replace />;
 }
 
@@ -348,8 +357,13 @@ function App() {
               <Route path="finance/bills" element={<Navigate to="/app/finance/expenses" replace />} />
               <Route path="finance/expenses" element={<ExpensesPage />} />
               <Route path="finance/expenses/summary" element={<ExpensesPage />} />
-              <Route path="finance/expenses/accounts" element={<ExpensesPage />} />
-              <Route path="finance/expenses/accounts/:id" element={<ExpensesPage />} />
+              <Route path="finance/accounts" element={<AccountsPage />} />
+              <Route path="finance/accounts/new" element={<AccountsPage />} />
+              <Route path="finance/accounts/:id" element={<AccountsPage />} />
+              <Route path="finance/accounts/:id/edit" element={<AccountsPage />} />
+              <Route path="finance/accounts/:id/payments" element={<AccountsPage />} />
+              <Route path="finance/expenses/accounts" element={<LegacyExpenseAccountsRedirect />} />
+              <Route path="finance/expenses/accounts/*" element={<LegacyExpenseAccountsRedirect />} />
               <Route path="finance/payments/create" element={<PaymentFormPage />} />
               <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
               <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />

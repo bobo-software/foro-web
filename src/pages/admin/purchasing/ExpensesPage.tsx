@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import { PageTabs } from '@/components/elements/PageTabs';
@@ -23,8 +23,6 @@ import { formatCurrency } from '@/utils/currency';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
 import { ExpensesSummaryPage } from './PaymentsSummaryPage';
-import { AccountsTab } from './AccountsTab';
-import { AccountDetailView } from './AccountDetailView';
 
 const BILL_STATUS_CLASSES: Record<string, string> = {
   unpaid: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
@@ -614,16 +612,12 @@ function ExpensesListContent() {
 const EXPENSES_TABS = [
   { label: 'Summary', path: '/app/finance/expenses/summary' },
   { label: 'Expenses', path: '/app/finance/expenses' },
-  { label: 'Accounts', path: '/app/finance/expenses/accounts' },
 ] as const;
 
 export function ExpensesPage() {
   const location = useLocation();
-  const accountDetailMatch = useMatch('/app/finance/expenses/accounts/:id');
   const normalizedPath = location.pathname.replace(/\/+$/, '');
   const isSummary = normalizedPath === '/app/finance/expenses/summary';
-  const isAccounts =
-    normalizedPath === '/app/finance/expenses/accounts' || Boolean(accountDetailMatch);
 
   return (
     <div className="space-y-4">
@@ -640,23 +634,11 @@ export function ExpensesPage() {
         ariaLabel="Expenses sections"
         tabs={EXPENSES_TABS.map((tab) => ({
           ...tab,
-          isActive:
-            tab.path === '/app/finance/expenses/accounts'
-              ? normalizedPath === tab.path ||
-                normalizedPath.startsWith('/app/finance/expenses/accounts/')
-              : normalizedPath === tab.path,
+          isActive: normalizedPath === tab.path,
         }))}
       />
 
-      {isSummary ? (
-        <ExpensesSummaryPage />
-      ) : accountDetailMatch ? (
-        <AccountDetailView accountId={Number(accountDetailMatch.params.id)} />
-      ) : isAccounts ? (
-        <AccountsTab />
-      ) : (
-        <ExpensesListContent />
-      )}
+      {isSummary ? <ExpensesSummaryPage /> : <ExpensesListContent />}
     </div>
   );
 }

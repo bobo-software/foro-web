@@ -16,6 +16,7 @@ const SURFACE_BY_PATH: Record<string, AssistantQuickSurface> = {
   '/app/companies/suppliers': 'suppliers',
   '/app/finance/bills': 'bills',
   '/app/finance/expenses': 'expenses',
+  '/app/finance/accounts': 'expenses',
   '/app/finance/payments': 'payments',
   '/app/items': 'stock',
   '/app/projects': 'projects',

@@ -77,7 +77,7 @@ export function BudgetBalancesCard({ currency }: { currency: string }) {
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             Outstanding balances for reference; payments toward them are recorded as expenses.{' '}
             <Link
-              to="/app/finance/expenses/accounts"
+              to="/app/finance/accounts"
               className="font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
             >
               Manage accounts

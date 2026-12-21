@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { LuPlus, LuX } from 'react-icons/lu';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LuPlus } from 'react-icons/lu';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import {
   TableCount,
@@ -11,12 +10,9 @@ import {
   TableToolbarStart,
   matchesSearch,
 } from '@/components/elements/AppTableToolbar';
-import AppInputLabeled from '@/components/forms/AppLabledInput';
-import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
-import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
 import { useAccountStore } from '@/stores/data/AccountStore';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
-import type { Account, AccountPayPlan, AccountPayStatus, AccountType } from '@/types/account';
+import type { Account, AccountPayPlan, AccountPayStatus } from '@/types/account';
 import { ACCOUNT_TYPE_OPTIONS } from '@/types/account';
 import { formatCurrency } from '@/utils/currency';
 import { formatCalendarDate } from '@/utils/recurrence';
@@ -75,32 +71,8 @@ function addCurrencyTotals(target: Map<string, number>, currency: string, amount
   target.set(currency, (target.get(currency) ?? 0) + amount);
 }
 
-interface AccountFormState {
-  name: string;
-  type: AccountType;
-  currency: string;
-  supplierId: string;
-  balance: string;
-  monthlyPayment: string;
-  paymentDay: string;
-  notes: string;
-}
-
-const EMPTY_FORM: AccountFormState = {
-  name: '',
-  type: 'loan',
-  currency: 'ZAR',
-  supplierId: '',
-  balance: '',
-  monthlyPayment: '',
-  paymentDay: '',
-  notes: '',
-};
-
 export function AccountsTab() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const prefillHandled = useRef(false);
   const accounts = useAccountStore((s) => s.accounts);
   const loading = useAccountStore((s) => s.loading);
   const error = useAccountStore((s) => s.error);
@@ -109,41 +81,18 @@ export function AccountsTab() {
   const payPlanLoading = useAccountStore((s) => s.payPlanLoading);
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
   const fetchPayPlan = useAccountStore((s) => s.fetchPayPlan);
-  const createAccount = useAccountStore((s) => s.createAccount);
   const suppliers = useSupplierStore((s) => s.suppliers);
   const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers);
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('active');
-  const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<AccountFormState>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     void fetchAccounts();
     void fetchPayPlan();
     void fetchSuppliers();
   }, [fetchAccounts, fetchPayPlan, fetchSuppliers]);
-
-  useEffect(() => {
-    if (prefillHandled.current) return;
-    if (searchParams.get('add') !== '1') return;
-    const supplierIdParam = Number(searchParams.get('supplier_id'));
-    if (!Number.isInteger(supplierIdParam) || supplierIdParam <= 0) return;
-    const supplier = suppliers.find((item) => item.id === supplierIdParam);
-    if (!supplier) return;
-    prefillHandled.current = true;
-    setForm({
-      ...EMPTY_FORM,
-      name: supplier.name,
-      type: 'supplier_account',
-      currency: supplier.currency || 'ZAR',
-      supplierId: String(supplierIdParam),
-      paymentDay: '',
-    });
-    setFormOpen(true);
-  }, [searchParams, suppliers]);
 
   const supplierNameById = useMemo(() => {
     const map = new Map<number, string>();
@@ -152,18 +101,6 @@ export function AccountsTab() {
     }
     return map;
   }, [suppliers]);
-
-  const supplierOptions = useMemo(
-    () => [
-      { value: '', label: 'No supplier' },
-      ...suppliers
-        .filter((supplier) => supplier.id != null)
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((supplier) => ({ value: String(supplier.id), label: supplier.name })),
-    ],
-    [suppliers],
-  );
 
   const totalsByCurrency = useMemo(() => {
     const totals = new Map<string, number>();
@@ -208,6 +145,7 @@ export function AccountsTab() {
     () => payPlan.filter((plan) => plan.status === 'overdue').length,
     [payPlan],
   );
+  const activeCount = useMemo(() => accounts.filter((account) => !account.isArchived).length, [accounts]);
 
   const filteredAccounts = useMemo(
     () =>
@@ -235,79 +173,6 @@ export function AccountsTab() {
     () => payPlan.filter((plan) => plan.balance > 0 || plan.paidThisMonth > 0),
     [payPlan],
   );
-
-  function openCreate() {
-    setForm(EMPTY_FORM);
-    setFormOpen(true);
-  }
-
-  function closeForm() {
-    setFormOpen(false);
-    setForm(EMPTY_FORM);
-  }
-
-  function handleSupplierChange(value: string) {
-    const supplier = suppliers.find((item) => String(item.id) === value);
-    setForm((current) => ({
-      ...current,
-      supplierId: value,
-      name: current.name.trim() || !supplier ? current.name : supplier.name,
-      type:
-        supplier && (current.type === 'loan' || current.type === 'other')
-          ? 'supplier_account'
-          : current.type,
-    }));
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.name.trim()) {
-      toast.error('Enter an account name');
-      return;
-    }
-    const balance = Number(form.balance.trim() === '' ? 0 : form.balance);
-    if (!Number.isFinite(balance) || balance < 0) {
-      toast.error('Enter a valid balance');
-      return;
-    }
-    let monthlyPayment: number | null = null;
-    if (form.monthlyPayment.trim() !== '') {
-      monthlyPayment = Number(form.monthlyPayment);
-      if (!Number.isFinite(monthlyPayment) || monthlyPayment <= 0) {
-        toast.error('Monthly payment must be greater than 0');
-        return;
-      }
-    }
-    let paymentDay: number | null = null;
-    if (form.paymentDay.trim() !== '') {
-      paymentDay = Number(form.paymentDay);
-      if (!Number.isInteger(paymentDay) || paymentDay < 1 || paymentDay > 31) {
-        toast.error('Payment day must be a whole number from 1 to 31');
-        return;
-      }
-    }
-    setSaving(true);
-    try {
-      const payload = {
-        name: form.name.trim(),
-        type: form.type,
-        currency: form.currency.trim().toUpperCase() || 'ZAR',
-        supplierId: form.supplierId ? Number(form.supplierId) : null,
-        balance,
-        monthlyPayment,
-        paymentDay,
-        notes: form.notes.trim() || null,
-      };
-      await createAccount(payload);
-      toast.success('Account added');
-      await fetchPayPlan();
-      closeForm();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save the account');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   const payPlanColumns = useMemo<AppDataTableColumn<AccountPayPlan>[]>(
     () => [
@@ -379,6 +244,7 @@ export function AccountsTab() {
           return (
             <Link
               to={`/app/finance/expenses/create?account_id=${row.id}${amount}`}
+              onClick={(e) => e.stopPropagation()}
               className="whitespace-nowrap text-xs font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
             >
               {row.remainingThisMonth > 0.004 ? 'Record payment' : 'Add payment'}
@@ -472,8 +338,7 @@ export function AccountsTab() {
             {renderTotals(totalsByCurrency)}
           </div>
           <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-            Across {accounts.filter((account) => !account.isArchived).length} active account
-            {accounts.filter((account) => !account.isArchived).length === 1 ? '' : 's'}
+            Across {activeCount} active account{activeCount === 1 ? '' : 's'}
           </p>
         </div>
         <div className="rounded-lg border border-sky-200/60 bg-sky-50/60 p-3 dark:border-sky-800/40 dark:bg-sky-900/10">
@@ -519,6 +384,7 @@ export function AccountsTab() {
         columns={payPlanColumns}
         data={payPlanRows}
         getRowKey={(row) => row.id}
+        onRowClick={(row) => navigate(`/app/finance/accounts/${row.id}`)}
         loading={payPlanLoading}
         emptyMessage={
           accounts.length === 0
@@ -528,104 +394,6 @@ export function AccountsTab() {
         pageSize={10}
         pageSizeOptions={[10, 25, 50]}
       />
-
-      {formOpen ? (
-        <form
-          onSubmit={(e) => void handleSubmit(e)}
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              Add account
-            </h2>
-            <button
-              type="button"
-              onClick={closeForm}
-              aria-label="Close account form"
-              className="cursor-pointer rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-            >
-              <LuX className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <AppInputLabeled
-              label="Account name *"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="e.g. Vehicle finance"
-              required
-            />
-            <AppLabeledSelectInput
-              label="Supplier (optional)"
-              value={form.supplierId}
-              options={supplierOptions}
-              onChange={(e) => handleSupplierChange(e.target.value)}
-            />
-            <AppLabeledSelectInput
-              label="Type"
-              value={form.type}
-              options={ACCOUNT_TYPE_OPTIONS}
-              onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as AccountType }))}
-            />
-            <AppInputLabeled
-              label="Currency"
-              value={form.currency}
-              onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))}
-              placeholder="ZAR"
-            />
-            <AppInputLabeled
-              label="Starting balance *"
-              type="number"
-              min={0}
-              step={0.01}
-              value={form.balance}
-              onChange={(e) => setForm((f) => ({ ...f, balance: e.target.value }))}
-              required
-            />
-            <AppInputLabeled
-              label="Monthly payment (optional)"
-              type="number"
-              min={0.01}
-              step={0.01}
-              value={form.monthlyPayment}
-              onChange={(e) => setForm((f) => ({ ...f, monthlyPayment: e.target.value }))}
-              placeholder="e.g. 2500"
-            />
-            <AppInputLabeled
-              label="Payment day (optional)"
-              type="number"
-              min={1}
-              max={31}
-              step={1}
-              value={form.paymentDay}
-              onChange={(e) => setForm((f) => ({ ...f, paymentDay: e.target.value }))}
-              placeholder="Day of month, e.g. 25"
-            />
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Monthly payment and payment day power the “Payments to make this month” guide above.
-          </p>
-          <AppLabeledAreaInput
-            label="Notes"
-            value={form.notes}
-            onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-            rows={2}
-            placeholder="Optional details"
-          />
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : 'Add account'}
-            </button>
-            <button type="button" onClick={closeForm} className="text-sm text-slate-500 dark:text-slate-400">
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : null}
 
       <AppDataTable<Account>
         title="All accounts"
@@ -653,20 +421,19 @@ export function AccountsTab() {
             </TableToolbarStart>
             <TableToolbarEnd>
               <TableCount count={filteredAccounts.length} noun="account" loading={loading} />
-              <button
-                type="button"
-                onClick={openCreate}
-                className="inline-flex items-center gap-1 shrink-0 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              <Link
+                to="/app/finance/accounts/new"
+                className="inline-flex items-center gap-1 shrink-0 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white no-underline hover:bg-indigo-500"
               >
                 <LuPlus className="h-3 w-3" /> Add account
-              </button>
+              </Link>
             </TableToolbarEnd>
           </>
         }
         columns={columns}
         data={filteredAccounts}
         getRowKey={(row) => row.id}
-        onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
+        onRowClick={(row) => navigate(`/app/finance/accounts/${row.id}`)}
         loading={loading}
         error={error}
         emptyMessage={
