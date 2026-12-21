@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
+import { PageTabs } from '@/components/elements/PageTabs';
 import { TableCount, TableCreateButton, TableFilterSelect, TableSearchInput, TableToolbarEnd, TableToolbarStart, matchesSearch } from '@/components/elements/AppTableToolbar';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
@@ -20,6 +21,7 @@ import type { Supplier } from '@/types/supplier';
 import { formatCurrency } from '@/utils/currency';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
+import { ExpensesSummaryPage } from './PaymentsSummaryPage';
 
 const BILL_STATUS_CLASSES: Record<string, string> = {
   unpaid: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
@@ -63,7 +65,7 @@ function invoiceFileName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/^\d+-/, '') || path;
 }
 
-export function ExpensesPage() {
+function ExpensesListContent() {
   const navigate = useNavigate();
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const companies = useCompanyStore((s) => s.companies);
@@ -456,14 +458,6 @@ export function ExpensesPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-none">
-          Expenses
-        </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Supplier bills and business expenses.
-        </p>
-      </div>
       {upcoming.length > 0 && (
         <AppDataTable
           title="Upcoming expected payments"
@@ -559,6 +553,40 @@ export function ExpensesPage() {
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+const EXPENSES_TABS = [
+  { label: 'Summary', path: '/app/finance/expenses/summary' },
+  { label: 'Expenses', path: '/app/finance/expenses' },
+] as const;
+
+export function ExpensesPage() {
+  const location = useLocation();
+  const normalizedPath = location.pathname.replace(/\/+$/, '');
+  const isSummary = normalizedPath === '/app/finance/expenses/summary';
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-none">
+          Expenses
+        </h1>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Supplier bills and business expenses.
+        </p>
+      </div>
+
+      <PageTabs
+        ariaLabel="Expenses sections"
+        tabs={EXPENSES_TABS.map((tab) => ({
+          ...tab,
+          isActive: normalizedPath === tab.path,
+        }))}
+      />
+
+      {isSummary ? <ExpensesSummaryPage /> : <ExpensesListContent />}
     </div>
   );
 }

@@ -39,6 +39,7 @@ interface FinanceAnalyticsProps {
   billPayments: BillPayment[];
   expenses: Expense[];
   loading: boolean;
+  variant?: 'all' | 'income' | 'expenses';
 }
 
 type BreakdownEntry = { label: string; value: number };
@@ -91,6 +92,7 @@ export function FinanceAnalytics({
   billPayments,
   expenses,
   loading,
+  variant = 'all',
 }: FinanceAnalyticsProps) {
   const [currencyChoice, setCurrencyChoice] = useState('');
 
@@ -203,8 +205,22 @@ export function FinanceAnalytics({
     };
   }, [monthRange, payments, billPayments, expenses, activeCurrency]);
 
-  const maxMonthly = Math.max(1, ...analytics.series.flatMap((month) => [month.income, month.outgoing]));
-  const hasCashflowActivity = analytics.totalIncome > 0 || analytics.totalOutgoing > 0;
+  const maxMonthly = Math.max(
+    1,
+    ...analytics.series.flatMap((month) =>
+      variant === 'income'
+        ? [month.income]
+        : variant === 'expenses'
+          ? [month.outgoing]
+          : [month.income, month.outgoing],
+    ),
+  );
+  const hasCashflowActivity =
+    variant === 'income'
+      ? analytics.totalIncome > 0
+      : variant === 'expenses'
+        ? analytics.totalOutgoing > 0
+        : analytics.totalIncome > 0 || analytics.totalOutgoing > 0;
   const barHeight = (value: number) => (value > 0 ? Math.max(4, (value / maxMonthly) * 100) : 0);
 
   if (loading) {
@@ -229,71 +245,84 @@ export function FinanceAnalytics({
   return (
     <div className="space-y-3">
       {/* Key analytics */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Net cash flow (6 months)</p>
-          <p
-            className={`mt-1 text-lg font-semibold tabular-nums ${
-              analytics.net > 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : analytics.net < 0
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-slate-700 dark:text-slate-200'
-            }`}
-          >
-            {formatCurrency(analytics.net, activeCurrency)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">Income minus supplier bills & expenses</p>
+      {variant === 'all' && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Net cash flow (6 months)</p>
+            <p
+              className={`mt-1 text-lg font-semibold tabular-nums ${
+                analytics.net > 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : analytics.net < 0
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              {formatCurrency(analytics.net, activeCurrency)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">Income minus supplier bills & expenses</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Income this month</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+              {formatCurrency(analytics.currentMonth?.income ?? 0, activeCurrency)}
+            </p>
+            <p className={`mt-0.5 text-[11px] font-medium ${changeClass}`}>{changeCopy}</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Average monthly spend</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+              {formatCurrency(analytics.averageOutgoing, activeCurrency)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">Supplier bills & expenses, last 6 months</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Expenses vs income</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+              {analytics.expenseRatio == null ? '—' : `${analytics.expenseRatio.toFixed(0)}%`}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+              {analytics.expenseRatio == null
+                ? 'Add income and expenses to compare'
+                : analytics.expenseRatio <= 100
+                  ? 'Spending is within income'
+                  : 'Spending is above income'}
+            </p>
+          </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Income this month</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-            {formatCurrency(analytics.currentMonth?.income ?? 0, activeCurrency)}
-          </p>
-          <p className={`mt-0.5 text-[11px] font-medium ${changeClass}`}>{changeCopy}</p>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Average monthly spend</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-            {formatCurrency(analytics.averageOutgoing, activeCurrency)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">Supplier bills & expenses, last 6 months</p>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Expenses vs income</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-            {analytics.expenseRatio == null ? '—' : `${analytics.expenseRatio.toFixed(0)}%`}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-            {analytics.expenseRatio == null
-              ? 'Add income and expenses to compare'
-              : analytics.expenseRatio <= 100
-                ? 'Spending is within income'
-                : 'Spending is above income'}
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Monthly cash flow chart */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Cash flow</h2>
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {variant === 'income' ? 'Income' : variant === 'expenses' ? 'Spending' : 'Cash flow'}
+            </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Customer payments in vs supplier bills and expenses out · last 6 months
+              {variant === 'income'
+                ? 'Customer payments received · last 6 months'
+                : variant === 'expenses'
+                  ? 'Supplier bills and expenses · last 6 months'
+                  : 'Customer payments in vs supplier bills and expenses out · last 6 months'}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Income
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-rose-500" /> Expenses
-              </span>
+              {variant !== 'expenses' && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Income
+                </span>
+              )}
+              {variant !== 'income' && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-rose-500" /> Expenses
+                </span>
+              )}
             </div>
             {availableCurrencies.length > 1 ? (
               <select
@@ -328,19 +357,29 @@ export function FinanceAnalytics({
                 <div key={month.key} className="flex min-w-0 flex-1 flex-col items-center">
                   <div
                     className="flex h-36 w-full items-end justify-center gap-1.5"
-                    title={`${month.fullLabel} — Income ${formatCurrency(
-                      month.income,
-                      activeCurrency,
-                    )}, Expenses ${formatCurrency(month.outgoing, activeCurrency)}`}
+                    title={
+                      variant === 'income'
+                        ? `${month.fullLabel} — Income ${formatCurrency(month.income, activeCurrency)}`
+                        : variant === 'expenses'
+                          ? `${month.fullLabel} — Spending ${formatCurrency(month.outgoing, activeCurrency)}`
+                          : `${month.fullLabel} — Income ${formatCurrency(
+                              month.income,
+                              activeCurrency,
+                            )}, Expenses ${formatCurrency(month.outgoing, activeCurrency)}`
+                    }
                   >
-                    <div
-                      className="w-2.5 max-w-[18px] rounded-t bg-emerald-500 transition-colors hover:bg-emerald-400 sm:w-3.5 dark:bg-emerald-400 dark:hover:bg-emerald-300"
-                      style={{ height: `${barHeight(month.income)}%` }}
-                    />
-                    <div
-                      className="w-2.5 max-w-[18px] rounded-t bg-rose-500 transition-colors hover:bg-rose-400 sm:w-3.5 dark:bg-rose-400 dark:hover:bg-rose-300"
-                      style={{ height: `${barHeight(month.outgoing)}%` }}
-                    />
+                    {variant !== 'expenses' && (
+                      <div
+                        className="w-2.5 max-w-[18px] rounded-t bg-emerald-500 transition-colors hover:bg-emerald-400 sm:w-3.5 dark:bg-emerald-400 dark:hover:bg-emerald-300"
+                        style={{ height: `${barHeight(month.income)}%` }}
+                      />
+                    )}
+                    {variant !== 'income' && (
+                      <div
+                        className="w-2.5 max-w-[18px] rounded-t bg-rose-500 transition-colors hover:bg-rose-400 sm:w-3.5 dark:bg-rose-400 dark:hover:bg-rose-300"
+                        style={{ height: `${barHeight(month.outgoing)}%` }}
+                      />
+                    )}
                   </div>
                   <span className="mt-1.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
                     {month.label}
@@ -351,35 +390,43 @@ export function FinanceAnalytics({
           </div>
         ) : (
           <div className="mt-4 flex h-36 items-center justify-center text-xs text-slate-400 dark:text-slate-500">
-            No cash flow activity in the last 6 months.
+            {variant === 'income'
+              ? 'No income activity in the last 6 months.'
+              : variant === 'expenses'
+                ? 'No spending activity in the last 6 months.'
+                : 'No cash flow activity in the last 6 months.'}
           </div>
         )}
       </div>
 
       {/* Breakdown charts */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Income by payment method</h2>
-          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Customer payments received · last 6 months
-          </p>
-          <BreakdownBars
-            entries={analytics.methodEntries}
-            total={analytics.totalIncome}
-            currency={activeCurrency}
-          />
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Outgoing breakdown</h2>
-          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Supplier bill payments and expenses · last 6 months
-          </p>
-          <BreakdownBars
-            entries={analytics.outgoingEntries}
-            total={analytics.totalOutgoing}
-            currency={activeCurrency}
-          />
-        </div>
+      <div className={`grid grid-cols-1 gap-3 ${variant === 'all' ? 'lg:grid-cols-2' : ''}`}>
+        {variant !== 'expenses' && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Income by payment method</h2>
+            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              Customer payments received · last 6 months
+            </p>
+            <BreakdownBars
+              entries={analytics.methodEntries}
+              total={analytics.totalIncome}
+              currency={activeCurrency}
+            />
+          </div>
+        )}
+        {variant !== 'income' && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Outgoing breakdown</h2>
+            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              Supplier bill payments and expenses · last 6 months
+            </p>
+            <BreakdownBars
+              entries={analytics.outgoingEntries}
+              total={analytics.totalOutgoing}
+              currency={activeCurrency}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

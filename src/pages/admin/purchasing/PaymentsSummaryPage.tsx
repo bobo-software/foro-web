@@ -9,6 +9,7 @@ import type { BillPayment } from '@/types/purchase';
 import type { Expense } from '@/types/expense';
 import type { Payment } from '@/types/payment';
 import { formatCurrency } from '@/utils/currency';
+import { toCalendarDate } from '@/utils/recurrence';
 import { FinanceAnalytics } from '../finance/FinanceAnalytics';
 
 function sumByCurrency(rows: { currency?: string; total?: number }[]): Record<string, number> {
@@ -20,7 +21,24 @@ function sumByCurrency(rows: { currency?: string; total?: number }[]): Record<st
   return byCurrency;
 }
 
-export function PaymentsSummaryPage() {
+function paymentTotals(rows: Payment[]): Record<string, number> {
+  return sumByCurrency(
+    rows.map((payment) => ({
+      currency: payment.currency,
+      total: Number(payment.amount) || 0,
+    })),
+  );
+}
+
+function monthKeyOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function paymentMonthKey(payment: Payment): string {
+  return toCalendarDate(payment.date)?.slice(0, 7) ?? '';
+}
+
+function useFinanceSummaryData() {
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const bills = useBillStore((s) => s.bills);
   const billsLoading = useBillStore((s) => s.loading);
@@ -91,26 +109,171 @@ export function PaymentsSummaryPage() {
     };
   }, [businessId]);
 
+  return {
+    bills,
+    billsLoading,
+    payments,
+    paymentsLoading,
+    billPayments,
+    expenses,
+    expensesLoading,
+    expensesError,
+    cashflowLoading,
+    loading: billsLoading || paymentsLoading || cashflowLoading,
+  };
+}
+
+export function IncomeSummaryPage() {
+  const {
+    billsLoading,
+    payments,
+    paymentsLoading,
+    billPayments,
+    expenses,
+    cashflowLoading,
+  } = useFinanceSummaryData();
+
+  const { thisMonthKey, lastMonthKey } = useMemo(() => {
+    const now = new Date();
+    return {
+      thisMonthKey: monthKeyOf(now),
+      lastMonthKey: monthKeyOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+    };
+  }, []);
+
+  const receivedByCurrency = useMemo(() => paymentTotals(payments), [payments]);
+  const thisMonthPayments = useMemo(
+    () => payments.filter((payment) => paymentMonthKey(payment) === thisMonthKey),
+    [payments, thisMonthKey],
+  );
+  const lastMonthPayments = useMemo(
+    () => payments.filter((payment) => paymentMonthKey(payment) === lastMonthKey),
+    [payments, lastMonthKey],
+  );
+  const thisMonthByCurrency = useMemo(
+    () => paymentTotals(thisMonthPayments),
+    [thisMonthPayments],
+  );
+  const lastMonthByCurrency = useMemo(
+    () => paymentTotals(lastMonthPayments),
+    [lastMonthPayments],
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SummaryCard
+          label="Payments received"
+          tone="indigo"
+          totals={receivedByCurrency}
+          caption={`${payments.length} customer payment${payments.length === 1 ? '' : 's'}`}
+          loading={paymentsLoading}
+        />
+        <SummaryCard
+          label="This month"
+          tone="emerald"
+          totals={thisMonthByCurrency}
+          caption={`${thisMonthPayments.length} payment${thisMonthPayments.length === 1 ? '' : 's'}`}
+          loading={paymentsLoading}
+        />
+        <SummaryCard
+          label="Last month"
+          tone="amber"
+          totals={lastMonthByCurrency}
+          caption={`${lastMonthPayments.length} payment${lastMonthPayments.length === 1 ? '' : 's'}`}
+          loading={paymentsLoading}
+        />
+      </div>
+
+      <FinanceAnalytics
+        payments={payments}
+        billPayments={billPayments}
+        expenses={expenses}
+        loading={billsLoading || paymentsLoading || cashflowLoading}
+        variant="income"
+      />
+    </div>
+  );
+}
+
+export function ExpensesSummaryPage() {
+  const {
+    bills,
+    billsLoading,
+    payments,
+    paymentsLoading,
+    billPayments,
+    expenses,
+    expensesLoading,
+    expensesError,
+    cashflowLoading,
+  } = useFinanceSummaryData();
+
   const paidBills = useMemo(() => bills.filter((bill) => bill.status === 'paid'), [bills]);
   const outstandingBills = useMemo(
     () => bills.filter((bill) => bill.status !== 'paid' && bill.status !== 'cancelled'),
     [bills],
   );
-
-  const receivedByCurrency = useMemo(
-    () =>
-      sumByCurrency(
-        payments.map((payment) => ({
-          currency: payment.currency,
-          total: Number(payment.amount) || 0,
-        })),
-      ),
-    [payments],
-  );
   const paidByCurrency = useMemo(() => sumByCurrency(paidBills), [paidBills]);
   const outstandingByCurrency = useMemo(() => sumByCurrency(outstandingBills), [outstandingBills]);
 
-  const loading = billsLoading || paymentsLoading || cashflowLoading;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <SummaryCard
+          label="Paid bills"
+          tone="emerald"
+          totals={paidByCurrency}
+          caption={`${paidBills.length} paid bill${paidBills.length === 1 ? '' : 's'}`}
+          loading={billsLoading}
+        />
+        <SummaryCard
+          label="Outstanding bills"
+          tone="red"
+          totals={outstandingByCurrency}
+          caption={`${outstandingBills.length} outstanding bill${outstandingBills.length === 1 ? '' : 's'}`}
+          loading={billsLoading}
+        />
+      </div>
+
+      <ExpenseSummarySection
+        expenses={expenses}
+        loading={expensesLoading || cashflowLoading}
+        error={expensesError}
+      />
+
+      <FinanceAnalytics
+        payments={payments}
+        billPayments={billPayments}
+        expenses={expenses}
+        loading={billsLoading || paymentsLoading || cashflowLoading}
+        variant="expenses"
+      />
+    </div>
+  );
+}
+
+export function PaymentsSummaryPage() {
+  const {
+    bills,
+    payments,
+    paymentsLoading,
+    billPayments,
+    expenses,
+    expensesLoading,
+    expensesError,
+    cashflowLoading,
+    loading,
+  } = useFinanceSummaryData();
+
+  const paidBills = useMemo(() => bills.filter((bill) => bill.status === 'paid'), [bills]);
+  const outstandingBills = useMemo(
+    () => bills.filter((bill) => bill.status !== 'paid' && bill.status !== 'cancelled'),
+    [bills],
+  );
+  const receivedByCurrency = useMemo(() => paymentTotals(payments), [payments]);
+  const paidByCurrency = useMemo(() => sumByCurrency(paidBills), [paidBills]);
+  const outstandingByCurrency = useMemo(() => sumByCurrency(outstandingBills), [outstandingBills]);
 
   return (
     <div className="space-y-4">

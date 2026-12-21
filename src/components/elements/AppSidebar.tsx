@@ -54,9 +54,7 @@ type NavGroupItem = {
 type NavGroupConfig = {
   label: string;
   icon: React.ReactNode;
-  rootPath: string;
   isGroupRoute: boolean;
-  toggleOnly?: boolean;
   open: boolean;
   onOpen: () => void;
   onToggle: () => void;
@@ -141,9 +139,9 @@ const AppSidebar = () => {
           setFinanceOpen(false);
           setCompaniesOpen(false);
         }}
-        className={`flex items-center rounded-lg text-sm font-medium transition-colors ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-2'} ${isActive ? activeCls : inactiveCls}`}
+        className={`flex items-center rounded-lg text-[13px] font-medium transition-colors ${collapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'} ${isActive ? activeCls : inactiveCls}`}
       >
-        <span className="w-4 h-4 shrink-0">{icon}</span>
+        <span className="w-3.5 h-3.5 shrink-0">{icon}</span>
         {!collapsed && <span className="truncate">{label}</span>}
       </Link>
     );
@@ -152,108 +150,64 @@ const AppSidebar = () => {
   const renderNavGroup = ({
     label,
     icon,
-    rootPath,
     isGroupRoute,
-    toggleOnly = false,
     open,
     onOpen,
     onToggle,
     items,
   }: NavGroupConfig) => {
     if (collapsed) {
-      if (toggleOnly) {
-        return (
-          <button
-            type="button"
-            title={label}
-            aria-label={label}
-            onClick={() => {
-              setCollapsed(false);
-              onOpen();
-            }}
-            className={`flex w-full cursor-pointer items-center justify-center rounded-lg px-0 py-2 transition-colors ${
-              isGroupRoute ? activeCls : inactiveCls
-            }`}
-          >
-            <span className="w-4 h-4 shrink-0">{icon}</span>
-          </button>
-        );
-      }
       return (
-        <Link
-          to={rootPath}
+        <button
+          type="button"
           title={label}
           aria-label={label}
           onClick={() => {
             setCollapsed(false);
             onOpen();
           }}
-          className={`flex items-center justify-center rounded-lg px-0 py-2 transition-colors ${
+          className={`flex w-full cursor-pointer items-center justify-center rounded-lg px-0 py-1.5 transition-colors ${
             isGroupRoute ? activeCls : inactiveCls
           }`}
         >
-          <span className="w-4 h-4 shrink-0">{icon}</span>
-        </Link>
+          <span className="w-3.5 h-3.5 shrink-0">{icon}</span>
+        </button>
       );
     }
 
     return (
       <div>
-        <div className="flex items-center gap-0.5">
-          {toggleOnly ? (
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-expanded={open}
-              className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                isGroupRoute ? activeCls : inactiveCls
-              }`}
-            >
-              <span className="w-4 h-4 shrink-0">{icon}</span>
-              <span className="truncate">{label}</span>
-            </button>
-          ) : (
-            <Link
-              to={rootPath}
-              onClick={onOpen}
-              className={`flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                isGroupRoute ? activeCls : inactiveCls
-              }`}
-            >
-              <span className="w-4 h-4 shrink-0">{icon}</span>
-              <span className="truncate">{label}</span>
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label={open ? `Collapse ${label} menu` : `Expand ${label} menu`}
-            aria-expanded={open}
-            className={`shrink-0 flex items-center justify-center rounded-lg p-1.5 cursor-pointer transition-colors ${
-              isDark
-                ? 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-                : 'text-slate-500 hover:bg-slate-300/70 hover:text-slate-800'
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors ${
+            isGroupRoute ? activeCls : inactiveCls
+          }`}
+        >
+          <span className="w-3.5 h-3.5 shrink-0">{icon}</span>
+          <span className="flex-1 truncate">{label}</span>
+          <LuChevronDown
+            aria-hidden="true"
+            className={`pointer-events-none h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+              open ? '' : '-rotate-90'
             }`}
-          >
-            <LuChevronDown
-              className={`w-4 h-4 transition-transform duration-150 ${open ? '' : '-rotate-90'}`}
-            />
-          </button>
-        </div>
+          />
+        </button>
 
         {open ? (
-          <div className="ml-[18px] mt-0.5 border-l border-slate-300/70 dark:border-white/10 pl-2 pb-1 flex flex-col gap-0.5">
+          <div className="ml-[15px] mt-0.5 border-l border-slate-300/70 dark:border-white/10 pl-1.5 pb-0.5 flex flex-col">
             {items.map((item) => (
               <Link
                 key={item.label}
                 to={item.path}
                 aria-current={item.isActive ? 'page' : undefined}
-                className={`relative flex items-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
+                className={`relative flex items-center rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                   item.isActive ? activeCls : inactiveCls
                 }`}
               >
                 <span
-                  className={`absolute -left-[11px] h-1.5 w-1.5 rounded-full ${
+                  className={`absolute -left-[9px] h-1 w-1 rounded-full ${
                     item.isActive ? 'bg-indigo-500' : 'bg-slate-400/60 dark:bg-slate-500'
                   }`}
                 />
@@ -331,23 +285,22 @@ const AppSidebar = () => {
             }`}
           >
             {collapsed ? (
-              <LuPanelLeftOpen className="w-4 h-4" />
+              <LuPanelLeftOpen className="w-3.5 h-3.5" />
             ) : (
-              <LuPanelLeftClose className="w-4 h-4" />
+              <LuPanelLeftClose className="w-3.5 h-3.5" />
             )}
           </button>
         </div>
       </div>
-      <nav className={`flex-1 py-3 flex flex-col gap-0.5 overflow-y-auto ${collapsed ? 'px-1.5' : 'px-2'}`}>
-        {navLink('/app/dashboard', 'Dashboard', <LuLayoutDashboard className="w-4 h-4" />, true)}
-        {navLink('/app/assistant', 'Assistant', <LuSparkles className="w-4 h-4" />)}
-        {isSuperAdmin && navLink('/app/request-logs', 'Request logs', <LuScrollText className="w-4 h-4" />)}
-        {isSuperAdmin && navLink('/app/known-companies', 'Known companies', <LuLibrary className="w-4 h-4" />)}
-        {isSuperAdmin && navLink('/app/assistant-metrics', 'AI metrics', <LuActivity className="w-4 h-4" />)}
+      <nav className={`flex-1 py-2 flex flex-col gap-0 overflow-y-auto ${collapsed ? 'px-1.5' : 'px-2'}`}>
+        {navLink('/app/dashboard', 'Dashboard', <LuLayoutDashboard className="w-3.5 h-3.5" />, true)}
+        {navLink('/app/assistant', 'Assistant', <LuSparkles className="w-3.5 h-3.5" />)}
+        {isSuperAdmin && navLink('/app/request-logs', 'Request logs', <LuScrollText className="w-3.5 h-3.5" />)}
+        {isSuperAdmin && navLink('/app/known-companies', 'Known companies', <LuLibrary className="w-3.5 h-3.5" />)}
+        {isSuperAdmin && navLink('/app/assistant-metrics', 'AI metrics', <LuActivity className="w-3.5 h-3.5" />)}
         {renderNavGroup({
           label: 'Companies',
-          icon: <LuBuilding2 className="w-4 h-4" />,
-          rootPath: '/app/companies',
+          icon: <LuBuilding2 className="w-3.5 h-3.5" />,
           isGroupRoute: isCompaniesRoute,
           open: companiesOpen,
           onOpen: () => {
@@ -374,13 +327,11 @@ const AppSidebar = () => {
             },
           ],
         })}
-        {navLink('/app/documents', 'Documents', <LuFileText className="w-4 h-4" />)}
+        {navLink('/app/documents', 'Documents', <LuFileText className="w-3.5 h-3.5" />)}
         {renderNavGroup({
           label: 'Finance',
-          icon: <LuWallet className="w-4 h-4" />,
-          rootPath: '/app/finance/payments',
+          icon: <LuWallet className="w-3.5 h-3.5" />,
           isGroupRoute: isFinanceRoute,
-          toggleOnly: true,
           open: financeOpen,
           onOpen: () => {
             setFinanceOpen(true);
@@ -396,15 +347,15 @@ const AppSidebar = () => {
             isActive: item.prefixes.some((prefix) => matchesPath(location.pathname, prefix)),
           })),
         })}
-        {canUsePayrollAndTax && navLink('/app/payroll', 'Payroll', <LuUsers className="w-4 h-4" />)}
-        {canUsePayrollAndTax && navLink('/app/tax', 'Tax', <LuLandmark className="w-4 h-4" />)}
-        {canUseBudgeting && navLink('/app/budgeting', 'Budgeting', <LuCalculator className="w-4 h-4" />)}
-        {navLink('/app/items', 'Stock', <LuPackage className="w-4 h-4" />)}
-        {navLink('/app/tasks', 'My tasks', <LuListChecks className="w-4 h-4" />)}
+        {canUsePayrollAndTax && navLink('/app/payroll', 'Payroll', <LuUsers className="w-3.5 h-3.5" />)}
+        {canUsePayrollAndTax && navLink('/app/tax', 'Tax', <LuLandmark className="w-3.5 h-3.5" />)}
+        {canUseBudgeting && navLink('/app/budgeting', 'Budgeting', <LuCalculator className="w-3.5 h-3.5" />)}
+        {navLink('/app/items', 'Stock', <LuPackage className="w-3.5 h-3.5" />)}
+        {navLink('/app/tasks', 'My tasks', <LuListChecks className="w-3.5 h-3.5" />)}
       </nav>
-      <div className={`py-3 border-t flex flex-col gap-0.5 ${borderCls} ${collapsed ? 'px-1.5' : 'px-2'}`}>
-        {navLink('/app/billing', 'Billing', <LuCreditCard className="w-4 h-4" />)}
-        {navLink('/app/settings', 'Settings', <LuSettings className="w-4 h-4" />)}
+      <div className={`py-2 border-t flex flex-col gap-0 ${borderCls} ${collapsed ? 'px-1.5' : 'px-2'}`}>
+        {navLink('/app/billing', 'Billing', <LuCreditCard className="w-3.5 h-3.5" />)}
+        {navLink('/app/settings', 'Settings', <LuSettings className="w-3.5 h-3.5" />)}
       </div>
     </aside>
   );
