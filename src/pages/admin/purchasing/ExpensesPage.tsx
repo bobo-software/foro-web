@@ -563,6 +563,7 @@ function ExpensesListContent() {
         }
         columns={columns}
         data={filteredRows}
+        getMonthDate={(row) => row.date}
         getRowKey={(row) => row.key}
         loading={loading}
         error={error}

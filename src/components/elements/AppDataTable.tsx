@@ -1,5 +1,6 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import AppText from '@/components/text/AppText';
+import { formatMonthLabel, monthKeyFromDate, sortRowsByDateDesc } from '@/utils/monthGroups';
 
 export interface AppDataTableColumn<T> {
   id: string;
@@ -41,6 +42,8 @@ export interface AppDataTableProps<T> {
   pageSize?: number;
   /** When provided, a "Rows per page" selector appears in the pagination bar. */
   pageSizeOptions?: number[];
+  /** When set, rows are grouped under mobile-style month dividers using this date accessor. */
+  getMonthDate?: (row: T) => string | null | undefined;
 }
 
 function alignClass(align: AppDataTableColumn<unknown>['align']): { th: string; td: string } {
@@ -67,6 +70,7 @@ export function AppDataTable<T>({
   embedded = false,
   pageSize,
   pageSizeOptions,
+  getMonthDate,
 }: AppDataTableProps<T>) {
   const [page, setPage] = useState(0);
   const [currentPageSize, setCurrentPageSize] = useState(pageSize ?? 20);
@@ -75,13 +79,67 @@ export function AppDataTable<T>({
   useEffect(() => { setPage(0); }, [data]);
   useEffect(() => { setPage(0); }, [currentPageSize]);
 
+  const displayData = useMemo(
+    () => (getMonthDate ? sortRowsByDateDesc(data, getMonthDate) : data),
+    [data, getMonthDate],
+  );
   const paginated = pageSize != null;
-  const effectivePageSize = paginated ? currentPageSize : data.length;
-  const totalPages = paginated ? Math.max(1, Math.ceil(data.length / effectivePageSize)) : 1;
+  const effectivePageSize = paginated ? currentPageSize : displayData.length;
+  const totalPages = paginated ? Math.max(1, Math.ceil(displayData.length / effectivePageSize)) : 1;
   const safePage = Math.min(page, totalPages - 1);
+  const pageStart = safePage * effectivePageSize;
   const visibleData = paginated
-    ? data.slice(safePage * effectivePageSize, safePage * effectivePageSize + effectivePageSize)
-    : data;
+    ? displayData.slice(pageStart, pageStart + effectivePageSize)
+    : displayData;
+
+  const monthRows = useMemo(() => {
+    if (!getMonthDate) return null;
+    const rows: Array<
+      | { kind: 'header'; key: string; label: string }
+      | { kind: 'item'; key: string; row: T; index: number }
+    > = [];
+    let currentMonth: string | null = null;
+    visibleData.forEach((row, offset) => {
+      const monthKey = monthKeyFromDate(getMonthDate(row));
+      if (monthKey !== currentMonth) {
+        currentMonth = monthKey;
+        rows.push({
+          kind: 'header',
+          key: `month-${safePage}-${monthKey}`,
+          label: formatMonthLabel(monthKey),
+        });
+      }
+      const index = pageStart + offset;
+      rows.push({
+        kind: 'item',
+        key: `row-${getRowKey(row, index)}`,
+        row,
+        index,
+      });
+    });
+    return rows;
+  }, [getMonthDate, getRowKey, pageStart, safePage, visibleData]);
+
+  const renderDataRow = (row: T, index: number) => {
+    const highlight = getRowClassName?.(row) ?? defaultRowHoverClass;
+    const clickable = Boolean(onRowClick);
+    return (
+      <tr
+        key={getRowKey(row, index)}
+        className={`${borderRowClass} ${highlight} ${clickable ? 'cursor-pointer' : ''}`.trim()}
+        onClick={clickable ? () => onRowClick?.(row) : undefined}
+      >
+        {columns.map((col) => {
+          const a = alignClass(col.align);
+          return (
+            <td key={col.id} className={`px-3 py-1 ${a.td} ${col.cellClassName ?? ''}`.trim()}>
+              {col.render(row)}
+            </td>
+          );
+        })}
+      </tr>
+    );
+  };
 
   const body = (
     <div className="overflow-x-auto">
@@ -114,26 +172,25 @@ export function AppDataTable<T>({
               </tr>
             </thead>
             <tbody>
-              {visibleData.map((row, index) => {
-                const highlight = getRowClassName?.(row) ?? defaultRowHoverClass;
-                const clickable = Boolean(onRowClick);
-                return (
-                  <tr
-                    key={getRowKey(row, safePage * effectivePageSize + index)}
-                    className={`${borderRowClass} ${highlight} ${clickable ? 'cursor-pointer' : ''}`.trim()}
-                    onClick={clickable ? () => onRowClick?.(row) : undefined}
-                  >
-                    {columns.map((col) => {
-                      const a = alignClass(col.align);
-                      return (
-                        <td key={col.id} className={`px-3 py-1 ${a.td} ${col.cellClassName ?? ''}`.trim()}>
-                          {col.render(row)}
+              {monthRows
+                ? monthRows.map((entry) =>
+                    entry.kind === 'header' ? (
+                      <tr key={entry.key}>
+                        <td colSpan={columns.length} className="px-3 pb-1 pt-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                            <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                              {entry.label}
+                            </span>
+                            <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                          </div>
                         </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
+                      </tr>
+                    ) : (
+                      renderDataRow(entry.row, entry.index)
+                    ),
+                  )
+                : visibleData.map((row, index) => renderDataRow(row, pageStart + index))}
             </tbody>
           </table>
           {paginated && (

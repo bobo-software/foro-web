@@ -175,6 +175,7 @@ export function PaymentList() {
         }
         columns={columns}
         data={filteredPayments}
+        getMonthDate={(row) => row.date}
         getRowKey={(row, index) => row.id ?? `payment-${index}`}
         loading={loading}
         error={error}
