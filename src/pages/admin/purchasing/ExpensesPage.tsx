@@ -23,6 +23,7 @@ import { formatCurrency } from '@/utils/currency';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
 import { ExpensesSummaryPage } from './PaymentsSummaryPage';
+import { AccountsPage } from './AccountsPage';
 
 const BILL_STATUS_CLASSES: Record<string, string> = {
   unpaid: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
@@ -612,12 +613,16 @@ function ExpensesListContent() {
 const EXPENSES_TABS = [
   { label: 'Summary', path: '/app/finance/expenses/summary' },
   { label: 'Expenses', path: '/app/finance/expenses' },
+  { label: 'Accounts', path: '/app/finance/expenses/accounts' },
 ] as const;
 
 export function ExpensesPage() {
   const location = useLocation();
   const normalizedPath = location.pathname.replace(/\/+$/, '');
   const isSummary = normalizedPath === '/app/finance/expenses/summary';
+  const isAccounts =
+    normalizedPath === '/app/finance/expenses/accounts' ||
+    normalizedPath.startsWith('/app/finance/expenses/accounts/');
 
   return (
     <div className="space-y-4">
@@ -634,11 +639,20 @@ export function ExpensesPage() {
         ariaLabel="Expenses sections"
         tabs={EXPENSES_TABS.map((tab) => ({
           ...tab,
-          isActive: normalizedPath === tab.path,
+          isActive:
+            tab.path === '/app/finance/expenses/accounts'
+              ? isAccounts
+              : normalizedPath === tab.path,
         }))}
       />
 
-      {isSummary ? <ExpensesSummaryPage /> : <ExpensesListContent />}
+      {isSummary ? (
+        <ExpensesSummaryPage />
+      ) : isAccounts ? (
+        <AccountsPage />
+      ) : (
+        <ExpensesListContent />
+      )}
     </div>
   );
 }

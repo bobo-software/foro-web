@@ -70,7 +70,7 @@ export function AssistantPage() {
     <div className="flex h-[calc(100vh-7.5rem)] min-h-[520px] flex-col gap-4">
       <AppPageHeader
         icon={<LuSparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />}
-        title="AI Assistant"
+        title="Matthew AI"
         subtitle="Chat, scan receipts & invoices, draft records and dictate prompts."
         actions={
           unlocked && businessId != null ? (

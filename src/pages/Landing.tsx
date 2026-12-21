@@ -98,7 +98,7 @@ export function Landing() {
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors hover:bg-slate-900/5 dark:hover:bg-white/10 no-underline"
               >
                 <LuSparkles size={14} className="text-indigo-500 dark:text-indigo-400" />
-                AI Assistant
+                Matthew AI
               </a>
               <a
                 href="#pricing"
@@ -136,7 +136,7 @@ export function Landing() {
                 className="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/80 dark:bg-indigo-950/40 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
               >
                 <LuSparkles size={14} />
-                New: AI Assistant — chat, scan receipts &amp; draft invoices
+                New: Matthew AI — chat, scan receipts &amp; draft invoices
               </motion.div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 dark:text-white tracking-tight leading-[1.1]">
@@ -175,7 +175,7 @@ export function Landing() {
                 className="text-lg sm:text-xl text-slate-600 dark:text-slate-400 max-w-xl mx-auto lg:mx-0 leading-relaxed"
               >
                 Create quotes, turn them into invoices, record payments, and run company statements — all in one place.
-                Now with an AI Assistant that drafts invoices from plain English, scans receipts and answers questions about your books.
+                Now with an Matthew AI that drafts invoices from plain English, scans receipts and answers questions about your books.
                 Built for South African businesses.
               </motion.p>
 

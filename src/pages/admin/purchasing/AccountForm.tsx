@@ -159,7 +159,7 @@ export function AccountForm({
         : await createAccount(payload);
       await fetchPayPlan();
       toast.success(account ? 'Account updated' : 'Account added');
-      navigate(`/app/finance/accounts/${saved.id}`);
+      navigate(`/app/finance/expenses/accounts/${saved.id}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not save the account');
     } finally {
@@ -268,7 +268,7 @@ export function AccountForm({
           {saving ? 'Saving…' : account ? 'Save changes' : 'Add account'}
         </button>
         <Link
-          to={account ? `/app/finance/accounts/${account.id}` : '/app/finance/accounts'}
+          to={account ? `/app/finance/expenses/accounts/${account.id}` : '/app/finance/expenses/accounts'}
           className="text-sm text-slate-500 no-underline hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
         >
           Cancel

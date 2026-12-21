@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { LuCircleAlert, LuLoaderCircle, LuSparkles, LuX } from 'react-icons/lu';
 import { useAssistantStore } from '../../stores/data/AssistantStore';
 import { AssistantComposer } from './AssistantComposer';
@@ -7,6 +7,7 @@ import { AssistantMessageItem, MessageText } from './AssistantMessageItem';
 import { PendingActionCard } from './PendingActionCard';
 import { getUsageWarning } from './AssistantUsageMeter';
 import { nextTierLabel } from './assistantFormatters';
+import { QUICK_ASK_COPY, quickAskSurfaceForPath } from './quickAskConfig';
 
 const SUGGESTIONS = [
   'Create an invoice for Acme for R1,500',
@@ -16,6 +17,7 @@ const SUGGESTIONS = [
 ];
 
 export function AssistantWorkspace({ businessId }: { businessId: number; compact?: boolean }) {
+  const location = useLocation();
   const messages = useAssistantStore((s) => s.messages);
   const actions = useAssistantStore((s) => s.actions);
   const attachments = useAssistantStore((s) => s.attachments);
@@ -45,6 +47,14 @@ export function AssistantWorkspace({ businessId }: { businessId: number; compact
   const lastUserId = [...messages].reverse().find((m) => m.role === 'user' && m.id > 0)?.id ?? null;
   const lastAssistantId =
     lastMessage?.role === 'assistant' && lastMessage.id > 0 ? lastMessage.id : null;
+
+  const surface = quickAskSurfaceForPath(location.pathname);
+  const suggestions = Array.from(
+    new Set([
+      ...(surface ? QUICK_ASK_COPY[surface]?.suggestions ?? [] : []),
+      ...SUGGESTIONS,
+    ]),
+  ).slice(0, 6);
 
   const handleSuggestion = (text: string) => {
     setDraft(text);
@@ -91,7 +101,7 @@ export function AssistantWorkspace({ businessId }: { businessId: number; compact
               to draft. I&apos;ll always show a preview before anything is saved.
             </p>
             <div className="mt-4 grid w-full max-w-sm grid-cols-1 gap-1.5">
-              {SUGGESTIONS.map((suggestion) => (
+              {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"

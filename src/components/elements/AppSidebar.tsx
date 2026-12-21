@@ -39,11 +39,6 @@ const FINANCE_ITEMS = [
     path: '/app/finance/expenses',
     prefixes: ['/app/finance/expenses', '/app/finance/bills'],
   },
-  {
-    label: 'Accounts',
-    path: '/app/finance/accounts',
-    prefixes: ['/app/finance/accounts'],
-  },
 ] as const;
 
 function matchesPath(pathname: string, path: string) {
@@ -299,10 +294,10 @@ const AppSidebar = () => {
       </div>
       <nav className={`flex-1 py-2 flex flex-col gap-0 overflow-y-auto ${collapsed ? 'px-1.5' : 'px-2'}`}>
         {navLink('/app/dashboard', 'Dashboard', <LuLayoutDashboard className="w-3.5 h-3.5" />, true)}
-        {navLink('/app/assistant', 'Assistant', <LuSparkles className="w-3.5 h-3.5" />)}
+        {navLink('/app/assistant', 'Matthew AI', <LuSparkles className="w-3.5 h-3.5" />)}
         {isSuperAdmin && navLink('/app/request-logs', 'Request logs', <LuScrollText className="w-3.5 h-3.5" />)}
         {isSuperAdmin && navLink('/app/known-companies', 'Known companies', <LuLibrary className="w-3.5 h-3.5" />)}
-        {isSuperAdmin && navLink('/app/assistant-metrics', 'AI metrics', <LuActivity className="w-3.5 h-3.5" />)}
+        {isSuperAdmin && navLink('/app/assistant-metrics', 'Matthew AI metrics', <LuActivity className="w-3.5 h-3.5" />)}
         {renderNavGroup({
           label: 'Companies',
           icon: <LuBuilding2 className="w-3.5 h-3.5" />,

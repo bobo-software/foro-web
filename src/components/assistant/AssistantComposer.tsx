@@ -352,7 +352,7 @@ export function AssistantComposer({ businessId, placeholder }: AssistantComposer
       </div>
       <p className="mt-1.5 text-[10px] text-slate-400 dark:text-slate-500">
         Enter to send · Shift+Enter for a new line. Drafts are only saved after you confirm a preview.
-        AI can make mistakes — check amounts before confirming.
+        Matthew AI can make mistakes — check amounts before confirming.
       </p>
     </div>
   );

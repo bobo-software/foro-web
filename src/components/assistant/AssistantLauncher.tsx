@@ -21,9 +21,9 @@ export function AssistantLauncher() {
       <button
         type="button"
         onClick={() => setPanelOpen(!panelOpen)}
-        aria-label={panelOpen ? 'Close AI Assistant' : 'Open AI Assistant'}
+        aria-label={panelOpen ? 'Close Matthew AI' : 'Open Matthew AI'}
         aria-expanded={panelOpen}
-        title="AI Assistant"
+        title="Matthew AI"
         className="relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 transition-all hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
       >
         {panelOpen ? <LuX className="h-5 w-5" /> : <LuSparkles className="h-5 w-5" />}

@@ -17,7 +17,7 @@ export function AssistantLockedTeaser({ compact = false }: AssistantLockedTeaser
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-slate-600 dark:text-slate-300">
         <LuSparkles className="h-6 w-6 text-slate-400" />
-        <p className="text-sm font-medium">The AI Assistant is currently unavailable.</p>
+        <p className="text-sm font-medium">The Matthew AI is currently unavailable.</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Please try again later or contact support if this persists.
         </p>
@@ -29,7 +29,7 @@ export function AssistantLockedTeaser({ compact = false }: AssistantLockedTeaser
     <div className="flex flex-1 items-center justify-center p-4">
       <div className="flex w-full max-w-md flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 text-center text-slate-600 dark:text-slate-300 shadow-sm">
         <LuSparkles className="h-6 w-6 text-slate-400" />
-        <p className="text-sm font-medium">The AI Assistant is currently unavailable.</p>
+        <p className="text-sm font-medium">The Matthew AI is currently unavailable.</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Please try again later or contact support if this persists.
         </p>

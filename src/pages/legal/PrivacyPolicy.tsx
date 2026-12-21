@@ -93,14 +93,14 @@ export function PrivacyPolicy() {
           <li>With Paystack and other payment providers to process subscriptions or payments.</li>
           <li>With Google Maps/address services when you use address autocomplete or lookup features.</li>
           <li>
-            <strong className="font-medium text-slate-800 dark:text-slate-200">AI Assistant:</strong> when
-            you use the AI Assistant, the prompts you send, documents or images you upload, and voice recordings you
+            <strong className="font-medium text-slate-800 dark:text-slate-200">Matthew AI:</strong> when
+            you use the Matthew AI, the prompts you send, documents or images you upload, and voice recordings you
             submit for transcription are sent to our AI provider, DeepSeek, for processing (including document
             extraction, chat responses and speech-to-text). Audio recordings are processed for transcription and are
             not stored by Foro. DeepSeek processes this data on servers located outside South Africa, including in
             China. Where this involves personal information, we take reasonable steps required by POPIA (such as
             contractual safeguards and limiting what is sent to what is needed). If you do not want information
-            processed by the AI Assistant, do not use the feature or upload documents to it.
+            processed by the Matthew AI, do not use the feature or upload documents to it.
           </li>
           <li>
             With people you choose to share it with, such as team members, invited users, customers receiving documents
@@ -117,7 +117,7 @@ export function PrivacyPolicy() {
         </LegalList>
         <p>
           Some providers may process information outside South Africa, including our AI provider, DeepSeek, which
-          processes AI Assistant prompts, uploaded documents and voice recordings in China. Where that happens, we
+          processes Matthew AI prompts, uploaded documents and voice recordings in China. Where that happens, we
           take reasonable steps required by POPIA to protect the information, such as contractual safeguards with our
           providers.
         </p>

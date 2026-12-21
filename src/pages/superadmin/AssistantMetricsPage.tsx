@@ -49,7 +49,7 @@ export function AssistantMetricsPage() {
     <div className="space-y-4">
       <AppPageHeader
         icon={<LuActivity className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />}
-        title="AI metrics"
+        title="Matthew AI metrics"
         subtitle="Usage, cost, latency, tool failures, feedback and preview edit rates."
         actions={
           <select

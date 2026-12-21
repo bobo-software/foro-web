@@ -86,7 +86,7 @@ export const PRICING_TIERS: PricingTier[] = [
     badge: null,
     limits: { companies: 7, teamMembers: 2, invoices: 5 },
     features: buildFeatures({ companies: 7, teamMembers: 2, invoices: 5 }, [
-      { label: 'AI Assistant — 10 messages, 3 scanned pages & 5 voice min/mo', included: true },
+      { label: 'Matthew AI — 10 messages, 3 scanned pages & 5 voice min/mo', included: true },
       { label: 'Quotations & invoices', included: true },
       { label: 'Payments & statements', included: true },
       { label: 'PDF downloads', included: true },
@@ -110,7 +110,7 @@ export const PRICING_TIERS: PricingTier[] = [
     badge: null,
     limits: { companies: 10, teamMembers: 5, invoices: 10 },
     features: buildFeatures({ companies: 10, teamMembers: 5, invoices: 10 }, [
-      { label: 'AI Assistant — 50 messages, 15 scanned pages & 20 voice min/mo', included: true },
+      { label: 'Matthew AI — 50 messages, 15 scanned pages & 20 voice min/mo', included: true },
       { label: 'Quotations & invoices', included: true },
       { label: 'Payments & statements', included: true },
       { label: 'PDF downloads', included: true },
@@ -137,7 +137,7 @@ export const PRICING_TIERS: PricingTier[] = [
     badge: 'Most popular',
     limits: { companies: 18, teamMembers: 10, invoices: 20 },
     features: buildFeatures({ companies: 18, teamMembers: 10, invoices: 20 }, [
-      { label: 'AI Assistant — 150 messages, 45 scanned pages & 60 voice min/mo', included: true },
+      { label: 'Matthew AI — 150 messages, 45 scanned pages & 60 voice min/mo', included: true },
       { label: 'Quotations & invoices', included: true },
       { label: 'Payments & statements', included: true },
       { label: 'Kanban & timeline views', included: true },
@@ -164,7 +164,7 @@ export const PRICING_TIERS: PricingTier[] = [
     badge: null,
     limits: { companies: 25, teamMembers: 15, invoices: null },
     features: buildFeatures({ companies: 25, teamMembers: 15, invoices: null }, [
-      { label: 'AI Assistant — 500 messages, 100 scanned pages & 240 voice min/mo', included: true },
+      { label: 'Matthew AI — 500 messages, 100 scanned pages & 240 voice min/mo', included: true },
       { label: 'Quotations & invoices', included: true },
       { label: 'Payments & statements', included: true },
       { label: 'Kanban & timeline views', included: true },

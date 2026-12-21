@@ -52,7 +52,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">
-              AI Assistant
+              Matthew AI
             </p>
             <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
               {activeConversation?.title || `${assistantTierLabel(access?.tier)} plan`}

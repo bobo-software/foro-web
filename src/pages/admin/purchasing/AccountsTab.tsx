@@ -384,7 +384,7 @@ export function AccountsTab() {
         columns={payPlanColumns}
         data={payPlanRows}
         getRowKey={(row) => row.id}
-        onRowClick={(row) => navigate(`/app/finance/accounts/${row.id}`)}
+        onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
         loading={payPlanLoading}
         emptyMessage={
           accounts.length === 0
@@ -422,7 +422,7 @@ export function AccountsTab() {
             <TableToolbarEnd>
               <TableCount count={filteredAccounts.length} noun="account" loading={loading} />
               <Link
-                to="/app/finance/accounts/new"
+                to="/app/finance/expenses/accounts/new"
                 className="inline-flex items-center gap-1 shrink-0 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white no-underline hover:bg-indigo-500"
               >
                 <LuPlus className="h-3 w-3" /> Add account
@@ -433,7 +433,7 @@ export function AccountsTab() {
         columns={columns}
         data={filteredAccounts}
         getRowKey={(row) => row.id}
-        onRowClick={(row) => navigate(`/app/finance/accounts/${row.id}`)}
+        onRowClick={(row) => navigate(`/app/finance/expenses/accounts/${row.id}`)}
         loading={loading}
         error={error}
         emptyMessage={

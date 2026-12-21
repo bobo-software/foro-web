@@ -55,7 +55,7 @@ function AssistantChatMockup() {
             </span>
             <div>
               <p className="text-sm font-semibold leading-tight text-slate-900 dark:text-white">
-                AI Assistant
+                Matthew AI
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Included on every plan
@@ -213,7 +213,7 @@ export function AiAssistantSection() {
       <Reveal className="text-center mb-12">
         <p className="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/80 dark:bg-indigo-950/40 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-indigo-700 dark:text-indigo-300">
           <LuSparkles size={13} />
-          New — AI Assistant
+          New — Matthew AI
         </p>
         <h2 className="mt-4 text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
           Your books, now conversational.

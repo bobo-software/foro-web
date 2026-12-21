@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import AppText from '@/components/text/AppText';
 import { AppModal } from '@/components/modals/AppModal';
 import { RecentInvoicesTable } from '@/components/elements/RecentInvoicesTable';
-import { AssistantAskCard } from '@/components/assistant/AssistantAskCard';
 import useAuthStore from '@/stores/data/AuthStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useCompanyStore } from '@/stores/data/CompanyStore';
@@ -444,9 +443,6 @@ export function DashboardPage() {
         showViewLink={!isSuperAdmin}
       />
 
-      {!isSuperAdmin && businessId != null && (
-        <AssistantAskCard businessId={Number(businessId)} surface="dashboard" />
-      )}
     </div>
   );
 }
