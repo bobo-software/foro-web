@@ -16,6 +16,8 @@ interface ApiExpenseRow {
   paymentMethod: string | null;
   reference: string | null;
   notes: string | null;
+  receiptPath: string | null;
+  invoicePath: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -37,6 +39,8 @@ function fromApi(row: ApiExpenseRow): Expense {
     payment_method: row.paymentMethod ?? undefined,
     reference: row.reference,
     notes: row.notes,
+    receipt_path: row.receiptPath ?? null,
+    invoice_path: row.invoicePath ?? null,
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
   };
@@ -53,6 +57,8 @@ function toApiBody(data: Partial<CreateExpenseDto>): Record<string, unknown> {
   if (data.payment_method !== undefined) body.paymentMethod = data.payment_method;
   if (data.reference !== undefined) body.reference = data.reference;
   if (data.notes !== undefined) body.notes = data.notes;
+  if (data.receipt_path !== undefined) body.receiptPath = data.receipt_path ?? '';
+  if (data.invoice_path !== undefined) body.invoicePath = data.invoice_path ?? '';
   return body;
 }
 

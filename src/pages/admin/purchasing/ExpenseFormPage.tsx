@@ -7,14 +7,22 @@ import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useExpenseStore } from '@/stores/data/ExpenseStore';
+import StorageService from '@/services/storageService';
 import type { ExpenseCategory } from '@/types/expense';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_OPTIONS } from '@/types/expense';
 import { PAYMENT_METHODS } from '@/types/payment';
 import { localDateISO } from '@/utils/localDateISO';
 import { expenseSchema } from '@/validation/schemas';
 
+const MAX_INVOICE_BYTES = 25 * 1024 * 1024;
+
 function isCategory(value: string): value is ExpenseCategory {
   return (EXPENSE_CATEGORIES as readonly string[]).includes(value);
+}
+
+function fileNameFromPath(path: string): string {
+  const name = path.split('/').pop() ?? path;
+  return name.replace(/^\d+-/, '') || name;
 }
 
 export function ExpenseFormPage() {
@@ -34,6 +42,12 @@ export function ExpenseFormPage() {
   const [method, setMethod] = useState('card');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const [invoicePath, setInvoicePath] = useState<string | null>(null);
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
+  const [removeInvoice, setRemoveInvoice] = useState(false);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [viewingInvoice, setViewingInvoice] = useState(false);
+  const [uploadingInvoice, setUploadingInvoice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
 
@@ -56,6 +70,10 @@ export function ExpenseFormPage() {
         setMethod(row.payment_method ?? 'card');
         setReference(row.reference ?? '');
         setNotes(row.notes ?? '');
+        setInvoicePath(row.invoice_path ?? null);
+        setInvoiceFile(null);
+        setRemoveInvoice(false);
+        setInvoiceError(null);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -70,6 +88,31 @@ export function ExpenseFormPage() {
       cancelled = true;
     };
   }, [expenseId, getExpense, isEdit, navigate]);
+
+  function handleInvoiceFileChange(file: File | null) {
+    setInvoiceError(null);
+    if (file && file.size > MAX_INVOICE_BYTES) {
+      setInvoiceError('Invoice file must be 25 MB or smaller.');
+      setInvoiceFile(null);
+      return;
+    }
+    setInvoiceFile(file);
+    if (file) setRemoveInvoice(false);
+  }
+
+  async function handleViewInvoice() {
+    if (!invoicePath || viewingInvoice) return;
+    setViewingInvoice(true);
+    setInvoiceError(null);
+    try {
+      const url = await StorageService.getFileDownloadUrl(invoicePath);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch {
+      setInvoiceError('Failed to open the attached invoice.');
+    } finally {
+      setViewingInvoice(false);
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,13 +130,25 @@ export function ExpenseFormPage() {
       payment_method: method,
       reference: reference.trim() || undefined,
       notes: notes.trim() || undefined,
+      invoice_path: removeInvoice ? null : invoicePath,
     });
     if (!validation.success) {
       toast.error(validation.error.issues[0]?.message ?? 'Check the expense details');
       return;
     }
+
     setSaving(true);
+    let nextInvoicePath: string | null = removeInvoice ? null : invoicePath;
+    let uploadedInvoicePath: string | null = null;
     try {
+      if (invoiceFile) {
+        setUploadingInvoice(true);
+        setInvoiceError(null);
+        const uploaded = await StorageService.uploadExpenseInvoice(businessId, invoiceFile);
+        uploadedInvoicePath = uploaded.filePath;
+        nextInvoicePath = uploaded.filePath;
+      }
+
       const payload = {
         business_id: businessId,
         date: validation.data.date,
@@ -104,6 +159,7 @@ export function ExpenseFormPage() {
         payment_method: validation.data.payment_method,
         reference: validation.data.reference ?? null,
         notes: validation.data.notes ?? null,
+        invoice_path: nextInvoicePath,
       };
       if (isEdit && expenseId != null) {
         await updateExpense(expenseId, payload);
@@ -114,8 +170,14 @@ export function ExpenseFormPage() {
       }
       navigate('/app/finance/expenses');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save expense');
+      if (uploadedInvoicePath) {
+        void StorageService.delete(uploadedInvoicePath).catch(() => undefined);
+      }
+      const message = err instanceof Error ? err.message : 'Failed to save expense';
+      if (invoiceFile && !uploadedInvoicePath) setInvoiceError(message);
+      toast.error(message);
     } finally {
+      setUploadingInvoice(false);
       setSaving(false);
     }
   };
@@ -123,6 +185,8 @@ export function ExpenseFormPage() {
   if (loading) {
     return <p className="text-sm text-slate-500 dark:text-slate-400 py-6">Loading expense…</p>;
   }
+
+  const attachedName = invoicePath ? fileNameFromPath(invoicePath) : null;
 
   return (
     <div className="space-y-3">
@@ -181,12 +245,102 @@ export function ExpenseFormPage() {
           />
         </div>
 
+        <section
+          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/50"
+          aria-labelledby="expense-invoice-heading"
+        >
+          <div>
+            <h2
+              id="expense-invoice-heading"
+              className="text-sm font-semibold text-slate-800 dark:text-slate-100"
+            >
+              Invoice for payment
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Upload the invoice or supporting document for this expense so it is ready when the
+              payment is processed. PDF or image, max 25 MB.
+            </p>
+          </div>
+
+          <input
+            id="expense-invoice-upload"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
+            disabled={saving || uploadingInvoice}
+            onChange={(e) => handleInvoiceFileChange(e.target.files?.[0] ?? null)}
+            className="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-indigo-500 disabled:opacity-50"
+          />
+
+          {invoiceFile ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span>Selected: {invoiceFile.name} — uploads when you save.</span>
+              <button
+                type="button"
+                onClick={() => handleInvoiceFileChange(null)}
+                disabled={saving || uploadingInvoice}
+                className="font-medium text-slate-500 underline hover:text-slate-700 disabled:opacity-50 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                Clear selection
+              </button>
+            </div>
+          ) : invoicePath && !removeInvoice ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span>Attached: {attachedName}</span>
+              <button
+                type="button"
+                onClick={() => void handleViewInvoice()}
+                disabled={viewingInvoice || saving}
+                className="font-medium text-indigo-600 underline hover:text-indigo-500 disabled:opacity-50 dark:text-indigo-400"
+              >
+                {viewingInvoice ? 'Opening…' : 'View invoice'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRemoveInvoice(true);
+                  setInvoiceFile(null);
+                }}
+                disabled={saving || uploadingInvoice}
+                className="font-medium text-red-600 underline hover:text-red-500 disabled:opacity-50 dark:text-red-400"
+              >
+                Remove
+              </button>
+            </div>
+          ) : removeInvoice ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>The attached invoice will be removed when you save.</span>
+              <button
+                type="button"
+                onClick={() => setRemoveInvoice(false)}
+                disabled={saving || uploadingInvoice}
+                className="font-medium text-indigo-600 underline hover:text-indigo-500 disabled:opacity-50 dark:text-indigo-400"
+              >
+                Undo remove
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400 dark:text-slate-500">No invoice uploaded yet.</p>
+          )}
+
+          {invoiceError && (
+            <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+              {invoiceError}
+            </p>
+          )}
+        </section>
+
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || uploadingInvoice}
           className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
         >
-          {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save expense'}
+          {uploadingInvoice
+            ? 'Uploading invoice…'
+            : saving
+              ? 'Saving…'
+              : isEdit
+                ? 'Save changes'
+                : 'Save expense'}
         </button>
       </form>
     </div>

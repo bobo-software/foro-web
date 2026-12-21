@@ -21,6 +21,10 @@ export interface Expense {
   payment_method?: string;
   reference?: string | null;
   notes?: string | null;
+  /** Storage path of an optional receipt photo. */
+  receipt_path?: string | null;
+  /** Storage path of an optional invoice/document for payment processing. */
+  invoice_path?: string | null;
   created_at?: string;
   updated_at?: string;
 }

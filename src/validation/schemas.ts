@@ -379,6 +379,8 @@ export const expenseSchema = z.object({
   payment_method: z.enum(['cash', 'eft', 'card', 'cheque', 'bank_transfer', 'other']).optional(),
   reference: z.string().optional(),
   notes: z.string().max(2000).optional(),
+  receipt_path: z.string().max(500).nullable().optional(),
+  invoice_path: z.string().max(500).nullable().optional(),
 });
 
 export type ExpenseInput = z.infer<typeof expenseSchema>;

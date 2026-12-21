@@ -124,6 +124,20 @@ export class StorageService {
   }
 
   /**
+   * Upload an invoice/document for an expense (PDF or image).
+   * Stored as: expenses/{businessId}/{timestamp}-{filename}
+   */
+  static async uploadExpenseInvoice(
+    businessId: number,
+    file: File,
+  ): Promise<{ filePath: string; data: { fileName: string; size: number; etag: string; url: string } }> {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = `expenses/${businessId}/${Date.now()}-${safeName}`;
+    const data = await this.upload(filePath, file);
+    return { filePath, data };
+  }
+
+  /**
    * Fetch a file from a URL and return as an object URL for display.
    * `url` is expected to be a presigned S3 URL from `getFileDownloadUrl` —
    * presigned URLs are self-authenticating, so no auth headers are needed
