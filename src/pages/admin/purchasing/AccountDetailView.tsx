@@ -71,6 +71,10 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
   }
 
   const statusMeta = plan ? PAY_STATUS_META[plan.status] : null;
+  const availableCredit =
+    account.creditLimit != null
+      ? Math.round((account.creditLimit - account.balance + Number.EPSILON) * 100) / 100
+      : null;
   const suggested = plan?.suggestedPayment ?? account.monthlyPayment ?? account.balance;
   const paidThisMonth = plan?.paidThisMonth ?? 0;
   const remaining = plan?.remainingThisMonth ?? Math.max(0, Math.min(account.balance, suggested));
@@ -210,6 +214,26 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
             <dt className="text-slate-400 dark:text-slate-500">Opening balance</dt>
             <dd className="mt-0.5 text-sm tabular-nums text-slate-800 dark:text-slate-200">
               {formatCurrency(account.openingBalance, account.currency)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-400 dark:text-slate-500">Credit limit</dt>
+            <dd className="mt-0.5 text-sm tabular-nums text-slate-800 dark:text-slate-200">
+              {account.creditLimit != null
+                ? formatCurrency(account.creditLimit, account.currency)
+                : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-400 dark:text-slate-500">Available credit</dt>
+            <dd
+              className={`mt-0.5 text-sm tabular-nums ${
+                availableCredit != null && availableCredit < 0
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-slate-800 dark:text-slate-200'
+              }`}
+            >
+              {availableCredit != null ? formatCurrency(availableCredit, account.currency) : '—'}
             </dd>
           </div>
           <div>

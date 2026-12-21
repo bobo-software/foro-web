@@ -12,6 +12,7 @@ interface ApiAccountRow {
   supplierId: number | null;
   openingBalance: string | number;
   balance: string | number;
+  creditLimit: string | number | null;
   monthlyPayment: string | number | null;
   paymentDay: number | null;
   notes: string | null;
@@ -48,6 +49,7 @@ function fromApi(row: ApiAccountRow): Account {
     supplierId: row.supplierId ?? null,
     openingBalance: Number(row.openingBalance) || 0,
     balance: Number(row.balance) || 0,
+    creditLimit: row.creditLimit != null ? Number(row.creditLimit) : null,
     monthlyPayment: row.monthlyPayment != null ? Number(row.monthlyPayment) : null,
     paymentDay: row.paymentDay ?? null,
     notes: row.notes,

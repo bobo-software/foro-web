@@ -71,7 +71,8 @@ export type AssistantActionKind =
   | 'credit_note'
   | 'purchase_order'
   | 'invoice_update'
-  | 'quotation_update';
+  | 'quotation_update'
+  | 'account_update';
 
 export type AssistantActionStatus = 'pending' | 'confirmed' | 'cancelled' | 'expired';
 
@@ -144,7 +145,7 @@ export interface AssistantStreamError {
 export interface ConfirmActionResult {
   actionId: number;
   kind: AssistantActionKind;
-  resultEntityType: 'invoice' | 'quotation' | 'expense' | 'bill' | 'purchase_order';
+  resultEntityType: 'invoice' | 'quotation' | 'expense' | 'bill' | 'purchase_order' | 'account';
   resultEntityId: number;
   link: string;
   payload: Record<string, unknown>;

@@ -24,6 +24,7 @@ export interface Account {
   supplierId: number | null;
   openingBalance: number;
   balance: number;
+  creditLimit: number | null;
   monthlyPayment: number | null;
   paymentDay: number | null;
   notes: string | null;
@@ -57,6 +58,7 @@ export interface CreateAccountInput {
   currency?: string;
   supplierId?: number | null;
   balance?: number;
+  creditLimit?: number | null;
   monthlyPayment?: number | null;
   paymentDay?: number | null;
   notes?: string | null;

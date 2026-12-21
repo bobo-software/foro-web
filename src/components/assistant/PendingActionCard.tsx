@@ -1161,6 +1161,173 @@ function MarkInvoicePaidForm({
 }
 
 // ---------------------------------------------------------------------------
+// Account update form
+// ---------------------------------------------------------------------------
+
+function AccountUpdateForm({
+  action,
+  busy,
+  cancelling,
+  onSubmit,
+  onCancel,
+}: {
+  action: AssistantAction;
+  busy: boolean;
+  cancelling: boolean;
+  onSubmit: (payload: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const payload = action.payload;
+  const currency = asString(payload.currency, 'ZAR');
+  const [state, setState] = useState(() => ({
+    name: asString(payload.name, asString(payload.accountName)),
+    balance: asString(payload.balance, '0'),
+    creditLimit: payload.creditLimit != null ? asString(payload.creditLimit) : '',
+    monthlyPayment: payload.monthlyPayment != null ? asString(payload.monthlyPayment) : '',
+    paymentDay: payload.paymentDay != null ? asString(payload.paymentDay) : '',
+    notes: asString(payload.notes),
+  }));
+
+  const balance = Math.max(0, asNumber(state.balance, 0));
+  const creditLimit =
+    state.creditLimit.trim() === '' ? null : Math.max(0, asNumber(state.creditLimit, 0));
+  const availableCredit = creditLimit != null ? round2(creditLimit - balance) : null;
+
+  const handleConfirm = () => {
+    const body: Record<string, unknown> = {
+      accountId: payload.accountId,
+      name: state.name.trim(),
+      type: payload.type,
+      currency,
+      balance,
+      ...(payload.supplierId != null ? { supplierId: payload.supplierId } : {}),
+      notes: state.notes.trim(),
+    };
+    if (creditLimit != null) body.creditLimit = creditLimit;
+    if (state.monthlyPayment.trim() !== '') {
+      body.monthlyPayment = Math.max(0.01, asNumber(state.monthlyPayment, 0));
+    }
+    if (state.paymentDay.trim() !== '') {
+      body.paymentDay = Math.max(1, Math.min(31, Math.round(asNumber(state.paymentDay, 1))));
+    }
+    onSubmit(body);
+  };
+
+  return (
+    <div className="mt-3 space-y-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-xs font-medium text-slate-800 dark:text-slate-100">
+          {asString(payload.accountName, 'Account')}
+        </p>
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          Previous balance {formatMoney(payload.previousBalance, currency)}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1">
+          <span className={labelTextCls}>Account name</span>
+          <input
+            type="text"
+            className={inputCls}
+            value={state.name}
+            onChange={(e) => setState((prev) => ({ ...prev, name: e.target.value }))}
+            disabled={busy}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={labelTextCls}>Balance owed ({currency})</span>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            className={inputCls}
+            value={state.balance}
+            onChange={(e) => setState((prev) => ({ ...prev, balance: e.target.value }))}
+            disabled={busy}
+          />
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1">
+          <span className={labelTextCls}>Credit limit ({currency})</span>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            className={inputCls}
+            value={state.creditLimit}
+            onChange={(e) => setState((prev) => ({ ...prev, creditLimit: e.target.value }))}
+            placeholder="Optional"
+            disabled={busy}
+          />
+        </label>
+        <div className="flex flex-col gap-1">
+          <span className={labelTextCls}>Available credit</span>
+          <div
+            className={`rounded-md border border-slate-200 dark:border-slate-600 bg-slate-100/70 dark:bg-slate-900/50 px-2 py-1.5 text-xs font-medium tabular-nums ${
+              availableCredit != null && availableCredit < 0
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-slate-800 dark:text-slate-100'
+            }`}
+          >
+            {availableCredit != null ? formatMoney(availableCredit, currency) : 'Not set'}
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1">
+          <span className={labelTextCls}>Monthly payment ({currency})</span>
+          <input
+            type="number"
+            min={0.01}
+            step="0.01"
+            className={inputCls}
+            value={state.monthlyPayment}
+            onChange={(e) => setState((prev) => ({ ...prev, monthlyPayment: e.target.value }))}
+            placeholder="Optional"
+            disabled={busy}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={labelTextCls}>Payment day (1–31)</span>
+          <input
+            type="number"
+            min={1}
+            max={31}
+            step={1}
+            className={inputCls}
+            value={state.paymentDay}
+            onChange={(e) => setState((prev) => ({ ...prev, paymentDay: e.target.value }))}
+            placeholder="Optional"
+            disabled={busy}
+          />
+        </label>
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className={labelTextCls}>Notes</span>
+        <textarea
+          rows={2}
+          className={inputCls}
+          value={state.notes}
+          onChange={(e) => setState((prev) => ({ ...prev, notes: e.target.value }))}
+          disabled={busy}
+        />
+      </label>
+      <p className="text-[10px] text-slate-400 dark:text-slate-500">
+        Confirming updates the account. A balance change is recorded as an adjustment in the account history.
+      </p>
+      <FormActions
+        confirmLabel="Confirm & update account"
+        busy={busy}
+        cancelling={cancelling}
+        onConfirm={handleConfirm}
+        onCancel={onCancel}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Read-only summary + wrapper
 // ---------------------------------------------------------------------------
 
@@ -1258,6 +1425,33 @@ function ReadOnlySummary({ action }: { action: AssistantAction }) {
         <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100 text-xs">
           <span>Total</span>
           <span className="tabular-nums">{formatMoney(payload.total, currency)}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (action.kind === 'account_update') {
+    return (
+      <div className="mt-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap justify-between gap-x-3">
+          <span className="font-medium text-slate-800 dark:text-slate-100">
+            {asString(payload.name, asString(payload.accountName, 'Account'))}
+          </span>
+          <span>Balance {formatMoney(payload.balance, currency)}</span>
+        </div>
+        <div className="flex flex-wrap justify-between gap-x-3">
+          <span>
+            Credit limit{' '}
+            {payload.creditLimit != null ? formatMoney(payload.creditLimit, currency) : '—'}
+            {' · '}Available{' '}
+            {payload.availableCredit != null ? formatMoney(payload.availableCredit, currency) : '—'}
+          </span>
+          {payload.monthlyPayment != null ? (
+            <span>
+              Monthly {formatMoney(payload.monthlyPayment, currency)}
+              {payload.paymentDay != null ? ` · day ${asString(payload.paymentDay)}` : ''}
+            </span>
+          ) : null}
         </div>
       </div>
     );
@@ -1381,7 +1575,11 @@ export function PendingActionCard({
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
           <LuCheck className="h-3 w-3" />{' '}
-          {action.kind === 'mark_invoice_paid' ? 'Payment recorded' : 'Created'}
+          {action.kind === 'mark_invoice_paid'
+            ? 'Payment recorded'
+            : action.kind === 'account_update'
+              ? 'Updated'
+              : 'Created'}
         </span>
       );
     }
@@ -1505,6 +1703,16 @@ export function PendingActionCard({
           )}
           {action.kind === 'mark_invoice_paid' && (
             <MarkInvoicePaidForm
+              key={`${action.id}-form`}
+              action={action}
+              busy={busy}
+              cancelling={cancelling}
+              onSubmit={handleSubmit}
+              onCancel={handleCancel}
+            />
+          )}
+          {action.kind === 'account_update' && (
+            <AccountUpdateForm
               key={`${action.id}-form`}
               action={action}
               busy={busy}

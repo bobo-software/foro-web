@@ -110,6 +110,8 @@ export function actionKindLabel(kind: AssistantActionKind): string {
       return 'Invoice update';
     case 'quotation_update':
       return 'Quotation update';
+    case 'account_update':
+      return 'Account update';
     default:
       return 'Draft';
   }
@@ -123,6 +125,9 @@ export function deriveActionLink(action: AssistantAction): string | null {
   if (action.resultEntityType === 'bill') return '/app/finance/expenses';
   if (action.resultEntityType === 'purchase_order') {
     return `/app/documents/purchase-orders/${action.resultEntityId}`;
+  }
+  if (action.resultEntityType === 'account' || action.kind === 'account_update') {
+    return `/app/finance/expenses/accounts/${action.resultEntityId}`;
   }
   if (action.kind === 'invoice_draft' || action.kind === 'credit_note' || action.kind === 'invoice_update') {
     return `/app/invoices/${action.resultEntityId}`;
@@ -148,6 +153,9 @@ export function actionLinkLabel(action: AssistantAction): string {
   if (action.resultEntityType === 'bill' || action.kind === 'bill') return 'Open supplier bills';
   if (action.resultEntityType === 'purchase_order' || action.kind === 'purchase_order') {
     return 'Open purchase order';
+  }
+  if (action.resultEntityType === 'account' || action.kind === 'account_update') {
+    return 'Open account';
   }
   if (action.kind === 'mark_invoice_paid') return 'Open invoice';
   if (action.kind === 'credit_note') return 'Open credit note';

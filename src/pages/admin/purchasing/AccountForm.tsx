@@ -16,6 +16,7 @@ interface AccountFormState {
   currency: string;
   supplierId: string;
   balance: string;
+  creditLimit: string;
   monthlyPayment: string;
   paymentDay: string;
   notes: string;
@@ -27,6 +28,7 @@ const EMPTY_FORM: AccountFormState = {
   currency: 'ZAR',
   supplierId: '',
   balance: '',
+  creditLimit: '',
   monthlyPayment: '',
   paymentDay: '',
   notes: '',
@@ -41,6 +43,7 @@ function formFromAccount(account: Account): AccountFormState {
     currency: account.currency || 'ZAR',
     supplierId: account.supplierId != null ? String(account.supplierId) : '',
     balance: String(account.balance),
+    creditLimit: account.creditLimit != null ? String(account.creditLimit) : '',
     monthlyPayment: account.monthlyPayment != null ? String(account.monthlyPayment) : '',
     paymentDay: account.paymentDay != null ? String(account.paymentDay) : '',
     notes: account.notes ?? '',
@@ -126,6 +129,14 @@ export function AccountForm({
       toast.error('Enter a valid balance');
       return;
     }
+    let creditLimit: number | null = null;
+    if (form.creditLimit.trim() !== '') {
+      creditLimit = Number(form.creditLimit);
+      if (!Number.isFinite(creditLimit) || creditLimit < 0) {
+        toast.error('Credit limit must be zero or greater');
+        return;
+      }
+    }
     let monthlyPayment: number | null = null;
     if (form.monthlyPayment.trim() !== '') {
       monthlyPayment = Number(form.monthlyPayment);
@@ -150,6 +161,7 @@ export function AccountForm({
         currency: form.currency.trim().toUpperCase() || 'ZAR',
         supplierId: form.supplierId ? Number(form.supplierId) : null,
         balance,
+        creditLimit,
         monthlyPayment,
         paymentDay,
         notes: form.notes.trim() || null,
@@ -221,6 +233,15 @@ export function AccountForm({
           value={form.balance}
           onChange={(e) => setForm((f) => ({ ...f, balance: e.target.value }))}
           required
+        />
+        <AppInputLabeled
+          label="Credit limit (optional)"
+          type="number"
+          min={0}
+          step={0.01}
+          value={form.creditLimit}
+          onChange={(e) => setForm((f) => ({ ...f, creditLimit: e.target.value }))}
+          placeholder="e.g. 20000"
         />
         <AppInputLabeled
           label="Monthly payment (optional)"
