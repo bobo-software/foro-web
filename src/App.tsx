@@ -23,6 +23,9 @@ import { Register } from '@pages/auth/Register';
 
 // ── Lazy-loaded (below login gate) ─────────────────────────────────
 const VerifyOtp = lazy(() => import('@pages/auth/VerifyOtp').then((m) => ({ default: m.VerifyOtp })));
+const SetupPassword = lazy(() =>
+  import('@pages/auth/SetupPassword').then((m) => ({ default: m.SetupPassword }))
+);
 const ForgotPassword = lazy(() => import('@pages/auth/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
 const VerifyForgotPasswordOtp = lazy(() => import('@pages/auth/VerifyForgotPasswordOtp').then((m) => ({ default: m.VerifyForgotPasswordOtp })));
 const ResetPassword = lazy(() => import('@pages/auth/ResetPassword').then((m) => ({ default: m.ResetPassword })));
@@ -233,6 +236,14 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-otp" element={<VerifyOtp />} />
+            <Route
+              path="/setup-password"
+              element={
+                <ProtectedRoute>
+                  <SetupPassword />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password/verify" element={<VerifyForgotPasswordOtp />} />
             <Route path="/reset-password" element={<ResetPassword />} />

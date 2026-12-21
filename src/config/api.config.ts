@@ -25,6 +25,8 @@ export const API_CONFIG = {
   // API endpoints
   endpoints: {
     register: '/api/v1/auth/register',
+    verifyRegistrationOtp: '/api/v1/auth/verify-registration-otp',
+    setPassword: '/api/v1/auth/set-password',
     login: '/api/v1/auth/login',
     google: '/api/v1/auth/google',
     googleLink: '/api/v1/auth/google/link',

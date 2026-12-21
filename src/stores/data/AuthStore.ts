@@ -35,6 +35,7 @@ interface MeResponseData {
   email: string | null;
   phone: string | null;
   isSuperAdmin?: boolean;
+  requiresPasswordSetup?: boolean;
 }
 
 /**
@@ -128,6 +129,7 @@ const useAuthStore = create<AuthState>()(
                 last_name: user.lastName ?? undefined,
                 phone: user.phone,
                 isSuperAdmin: user.isSuperAdmin ?? false,
+                requiresPasswordSetup: user.requiresPasswordSetup === true,
                 accessToken: token || sessionUser?.accessToken || '',
               };
 
@@ -139,6 +141,7 @@ const useAuthStore = create<AuthState>()(
                 sessionUser.last_name === updatedUser.last_name &&
                 sessionUser.phone === updatedUser.phone &&
                 sessionUser.isSuperAdmin === updatedUser.isSuperAdmin &&
+                sessionUser.requiresPasswordSetup === updatedUser.requiresPasswordSetup &&
                 sessionUser.accessToken === updatedUser.accessToken;
 
               if (unchanged) {

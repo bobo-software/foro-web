@@ -46,6 +46,11 @@ export function ProtectedRoute({
     return <Navigate to={loginPath} state={{ from: location }} replace />;
   }
 
+  // Registration OTP verifies the email but forces a password before the app.
+  if (sessionUser?.requiresPasswordSetup === true && location.pathname !== '/setup-password') {
+    return <Navigate to="/setup-password" replace />;
+  }
+
   return <>{children}</>;
 }
 

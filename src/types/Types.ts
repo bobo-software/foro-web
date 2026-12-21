@@ -348,6 +348,7 @@ export interface SessionUser {
   // Additional database fields
   phone?: string | null;
   isSuperAdmin?: boolean;
+  requiresPasswordSetup?: boolean;
 };
 
 // Login Response Types

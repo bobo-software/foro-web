@@ -13,8 +13,12 @@ export interface RegisterPayload {
   name: string;
   last_name?: string;
   email: string;
-  password: string;
   phone?: string;
+}
+
+export interface RegistrationOtpResponse {
+  method: string;
+  destination: string;
 }
 
 export interface LoginPayload {
@@ -29,6 +33,7 @@ interface ApiUser {
   email: string | null;
   phone: string | null;
   isSuperAdmin?: boolean;
+  requiresPasswordSetup?: boolean;
 }
 
 export interface AuthTokensResponse {
@@ -70,6 +75,7 @@ function mapApiUserToSessionUser(payload: AuthTokensResponse): SessionUser {
     last_name: user.lastName ?? undefined,
     phone: user.phone,
     isSuperAdmin: user.isSuperAdmin ?? false,
+    requiresPasswordSetup: user.requiresPasswordSetup === true,
   };
 }
 
@@ -91,28 +97,80 @@ export function authPayloadNeedsOtpVerification(): boolean {
 }
 
 export const authService = {
-  async register(payload: RegisterPayload): Promise<SessionUser> {
+  async register(payload: RegisterPayload): Promise<RegistrationOtpResponse> {
     const store = useAuthStore.getState();
     store.setLoading(true);
     store.clearError();
 
     try {
-      const response = await foroApiClient.post<AuthTokensResponse>(API_CONFIG.endpoints.register, {
-        name: payload.name,
-        lastName: payload.last_name,
-        email: payload.email,
-        password: payload.password,
-        phone: payload.phone,
-      });
-      if (!response.data?.user || !response.data?.accessToken) {
+      const response = await foroApiClient.post<RegistrationOtpResponse>(
+        API_CONFIG.endpoints.register,
+        {
+          name: payload.name,
+          lastName: payload.last_name,
+          email: payload.email,
+          phone: payload.phone,
+        },
+      );
+      if (!response.data?.method) {
         throw new Error('Invalid register response');
+      }
+
+      store.setLoading(false);
+      return response.data;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Registration failed';
+      store.setError(message);
+      store.setLoading(false);
+      throw err;
+    }
+  },
+
+  async verifyRegistrationOtp(email: string, otp: string): Promise<SessionUser> {
+    const store = useAuthStore.getState();
+    store.setLoading(true);
+    store.clearError();
+
+    try {
+      const response = await foroApiClient.post<AuthTokensResponse>(
+        API_CONFIG.endpoints.verifyRegistrationOtp,
+        { email: email.trim(), otp: otp.trim() },
+      );
+      if (!response.data?.user || !response.data?.accessToken) {
+        throw new Error('Invalid verification response');
       }
 
       const sessionUser = applyAuthSession(response.data);
       store.setLoading(false);
       return sessionUser;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Registration failed';
+      const message = err instanceof Error ? err.message : 'Verification failed';
+      store.setError(message);
+      store.setLoading(false);
+      throw err;
+    }
+  },
+
+  /** Sets the first password after OTP verification and accepts the fresh session. */
+  async setPassword(newPassword: string): Promise<SessionUser> {
+    const store = useAuthStore.getState();
+    store.setLoading(true);
+    store.clearError();
+
+    try {
+      const response = await foroApiClient.post<AuthTokensResponse>(
+        API_CONFIG.endpoints.setPassword,
+        { newPassword },
+      );
+      if (!response.data?.user || !response.data?.accessToken) {
+        throw new Error('Invalid password setup response');
+      }
+
+      const sessionUser = applyAuthSession(response.data);
+      store.setLoading(false);
+      return sessionUser;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to set password';
       store.setError(message);
       store.setLoading(false);
       throw err;
@@ -254,15 +312,17 @@ export const authService = {
   },
 
   /**
-   * Signup OTP verification is not part of foro-api's auth model — accounts are
-   * created active, so the legacy VerifyOtp page has nothing to call.
+   * Signup now uses the email OTP flow:
+   *   register → verify-registration-otp → set-password (authenticated).
+   * The legacy userId-based helpers below are kept only so old imports fail
+   * at runtime with a clear message instead of silently bypassing verification.
    */
   async verifyOtp(_userId: number, _otp: string): Promise<never> {
-    throw new Error('OTP verification is not available — this account is already active.');
+    throw new Error('Use verifyRegistrationOtp(email, otp) for registration verification.');
   },
 
   async resendOtp(_userId: number, _method: 'email' | 'sms' = 'email'): Promise<never> {
-    throw new Error('OTP verification is not available.');
+    throw new Error('Use register(payload) to resend a registration code.');
   },
 
   getUser(): SessionUser | null {
