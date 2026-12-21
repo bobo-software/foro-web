@@ -1,75 +1,63 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { LuPlus, LuX } from 'react-icons/lu';
-import { useBudgetStore } from '@/stores/data/BudgetStore';
+import { useAccountStore } from '@/stores/data/AccountStore';
 import { formatCurrency } from '@/utils/currency';
-import type { BudgetBalance, SaveBudgetBalanceInput } from '@/types/budget';
 
-export function BudgetBalancesCard({
-  budgetId,
-  balances,
-  currency,
-}: {
-  budgetId: number;
-  balances: BudgetBalance[];
-  currency: string;
-}) {
-  const saveBalances = useBudgetStore((s) => s.saveBalances);
+export function BudgetBalancesCard({ currency }: { currency: string }) {
+  const accounts = useAccountStore((s) => s.accounts);
+  const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
+  const createAccount = useAccountStore((s) => s.createAccount);
+  const updateAccount = useAccountStore((s) => s.updateAccount);
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const total = balances.reduce((sum, balance) => sum + Number(balance.balance), 0);
+  useEffect(() => {
+    void fetchAccounts();
+  }, [fetchAccounts]);
 
-  function toInputs(list: BudgetBalance[]): SaveBudgetBalanceInput[] {
-    return list.map((balance) => ({
-      name: balance.name,
-      balance: Number(balance.balance),
-      sortOrder: balance.sortOrder,
-      notes: balance.notes,
-    }));
-  }
-
-  async function persist(next: SaveBudgetBalanceInput[]) {
-    setSaving(true);
-    try {
-      await saveBalances(budgetId, next);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const activeAccounts = accounts.filter((account) => !account.isArchived);
+  const total = activeAccounts.reduce((sum, account) => sum + account.balance, 0);
 
   async function handleAdd() {
     if (!name.trim()) return;
     const value = Number(amount.trim() === '' ? 0 : amount);
-    if (!Number.isFinite(value)) {
+    if (!Number.isFinite(value) || value < 0) {
       toast.error('Enter a valid balance');
       return;
     }
+    setSaving(true);
     try {
-      await persist([
-        ...toInputs(balances),
-        {
-          name: name.trim(),
-          balance: value,
-          sortOrder: balances.length,
-        },
-      ]);
+      await createAccount({
+        name: name.trim(),
+        balance: value,
+        type: 'other',
+        currency,
+        sortOrder: activeAccounts.length,
+      });
       setName('');
       setAmount('');
       setShowAdd(false);
       toast.success('Account added');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not add the account');
+    } finally {
+      setSaving(false);
     }
   }
 
-  async function handleRemove(balance: BudgetBalance) {
+  async function handleRemove(accountId: number) {
+    setSaving(true);
     try {
-      await persist(toInputs(balances.filter((item) => item.id !== balance.id)));
+      await updateAccount(accountId, { isArchived: true });
+      toast.success('Account archived');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not remove the account');
+      toast.error(err instanceof Error ? err.message : 'Could not archive the account');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -87,7 +75,13 @@ export function BudgetBalancesCard({
             Accounts with balances
           </h2>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Outstanding balances for reference; not counted as monthly income or expenses.
+            Outstanding balances for reference; payments toward them are recorded as expenses.{' '}
+            <Link
+              to="/app/finance/expenses/accounts"
+              className="font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
+            >
+              Manage accounts
+            </Link>
           </p>
         </div>
         <div className="text-right">
@@ -109,27 +103,27 @@ export function BudgetBalancesCard({
             </tr>
           </thead>
           <tbody>
-            {balances.length === 0 && !showAdd ? (
+            {activeAccounts.length === 0 && !showAdd ? (
               <tr className="border-t border-slate-100 dark:border-slate-700/60">
                 <td className="px-2 py-2 text-slate-500 dark:text-slate-400" colSpan={3}>
                   No accounts yet. Add one below.
                 </td>
               </tr>
             ) : null}
-            {balances.map((balance) => (
-              <tr key={balance.id} className="border-t border-slate-100 dark:border-slate-700/60">
-                <td className="px-2 py-1.5 text-slate-800 dark:text-slate-100">{balance.name}</td>
+            {activeAccounts.map((account) => (
+              <tr key={account.id} className="border-t border-slate-100 dark:border-slate-700/60">
+                <td className="px-2 py-1.5 text-slate-800 dark:text-slate-100">{account.name}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
-                  {formatCurrency(Number(balance.balance), currency)}
+                  {formatCurrency(account.balance, account.currency || currency)}
                 </td>
                 <td className="px-2 py-1.5 text-right">
                   <button
                     type="button"
-                    onClick={() => void handleRemove(balance)}
+                    onClick={() => void handleRemove(account.id)}
                     disabled={saving}
-                    title="Remove account"
-                    aria-label={`Remove ${balance.name}`}
-                    className="rounded p-0.5 text-slate-400 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+                    title="Archive account"
+                    aria-label={`Archive ${account.name}`}
+                    className="cursor-pointer rounded p-0.5 text-slate-400 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
                   >
                     <LuX className="h-3.5 w-3.5" />
                   </button>
@@ -165,7 +159,7 @@ export function BudgetBalancesCard({
                     <button
                       type="button"
                       onClick={cancelAdd}
-                      className="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                      className="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
                     >
                       Cancel
                     </button>
@@ -173,7 +167,7 @@ export function BudgetBalancesCard({
                       type="button"
                       onClick={() => void handleAdd()}
                       disabled={saving || !name.trim()}
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
                     >
                       <LuPlus className="h-3 w-3" /> {saving ? 'Saving…' : 'Add'}
                     </button>
@@ -189,7 +183,7 @@ export function BudgetBalancesCard({
           type="button"
           onClick={() => setShowAdd(true)}
           disabled={showAdd}
-          className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50"
         >
           <LuPlus className="h-3 w-3" /> Add account
         </button>

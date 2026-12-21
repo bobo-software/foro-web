@@ -60,11 +60,16 @@ export interface BudgetFull {
 
 export interface BudgetBalance {
   id: number;
-  budgetId: number;
+  budgetId?: number;
+  businessId?: number;
   name: string;
+  type?: string;
+  currency?: string;
+  openingBalance?: string;
   balance: string;
   sortOrder: number;
   notes: string | null;
+  isArchived?: boolean;
   createdAt: string;
   updatedAt: string;
 }

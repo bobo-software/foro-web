@@ -381,6 +381,7 @@ export const expenseSchema = z.object({
   notes: z.string().max(2000).optional(),
   receipt_path: z.string().max(500).nullable().optional(),
   invoice_path: z.string().max(500).nullable().optional(),
+  account_id: z.number().int().positive().nullable().optional(),
 });
 
 export type ExpenseInput = z.infer<typeof expenseSchema>;

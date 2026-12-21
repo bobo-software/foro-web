@@ -10,14 +10,12 @@ import {
   monthVarianceTotals,
   varianceTone,
 } from '@/utils/budget';
-import type { BudgetBalance, BudgetVariance, BudgetVarianceLine } from '@/types/budget';
+import type { BudgetVariance, BudgetVarianceLine } from '@/types/budget';
 
 interface BudgetMonthlyViewProps {
   variance: BudgetVariance;
-  budgetId: number;
   currency: string;
   selectedMonth: string;
-  balances: BudgetBalance[];
   onUpdateAmount: (line: BudgetVarianceLine, value: string) => Promise<void>;
   onAddItem: (input: {
     name: string;
@@ -28,10 +26,8 @@ interface BudgetMonthlyViewProps {
 
 export function BudgetMonthlyView({
   variance,
-  budgetId,
   currency,
   selectedMonth,
-  balances,
   onUpdateAmount,
   onAddItem,
 }: BudgetMonthlyViewProps) {
@@ -386,7 +382,7 @@ export function BudgetMonthlyView({
         <BudgetMonthlySpendBars variance={variance} currency={currency} />
       </div>
 
-      <BudgetBalancesCard budgetId={budgetId} balances={balances} currency={currency} />
+      <BudgetBalancesCard currency={currency} />
     </div>
   );
 }

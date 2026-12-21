@@ -216,10 +216,24 @@ export function ExpensesSummaryPage() {
   );
   const paidByCurrency = useMemo(() => sumByCurrency(paidBills), [paidBills]);
   const outstandingByCurrency = useMemo(() => sumByCurrency(outstandingBills), [outstandingBills]);
+  const accountPayments = useMemo(
+    () => expenses.filter((expense) => expense.account_id != null),
+    [expenses],
+  );
+  const accountPaymentsByCurrency = useMemo(
+    () =>
+      sumByCurrency(
+        accountPayments.map((expense) => ({
+          currency: expense.currency,
+          total: Number(expense.amount) || 0,
+        })),
+      ),
+    [accountPayments],
+  );
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <SummaryCard
           label="Paid bills"
           tone="emerald"
@@ -233,6 +247,13 @@ export function ExpensesSummaryPage() {
           totals={outstandingByCurrency}
           caption={`${outstandingBills.length} outstanding bill${outstandingBills.length === 1 ? '' : 's'}`}
           loading={billsLoading}
+        />
+        <SummaryCard
+          label="Paid to accounts"
+          tone="indigo"
+          totals={accountPaymentsByCurrency}
+          caption={`${accountPayments.length} account payment${accountPayments.length === 1 ? '' : 's'}`}
+          loading={expensesLoading || cashflowLoading}
         />
       </div>
 

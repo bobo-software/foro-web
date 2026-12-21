@@ -25,7 +25,6 @@ export function BudgetDetailPage() {
   const budgetId = Number(id);
   const navigate = useNavigate();
   const currentBudget = useBudgetStore((s) => s.currentBudget);
-  const currentBalances = useBudgetStore((s) => s.currentBalances);
   const currentLines = useBudgetStore((s) => s.currentLines);
   const variance = useBudgetStore((s) => s.variance);
   const loading = useBudgetStore((s) => s.loading);
@@ -305,10 +304,8 @@ export function BudgetDetailPage() {
         effectiveView === 'monthly' ? (
           <BudgetMonthlyView
             variance={variance}
-            budgetId={budgetId}
             currency={currency}
             selectedMonth={selectedMonth}
-            balances={currentBalances}
             onUpdateAmount={handleUpdateAmount}
             onAddItem={handleAddItem}
           />
@@ -387,7 +384,7 @@ export function BudgetDetailPage() {
       )}
 
       {effectiveView === 'yearly' ? (
-        <BudgetBalancesCard budgetId={budgetId} balances={currentBalances} currency={currency} />
+        <BudgetBalancesCard currency={currency} />
       ) : null}
 
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

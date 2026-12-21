@@ -347,6 +347,7 @@ function App() {
               <Route path="finance/bills" element={<Navigate to="/app/finance/expenses" replace />} />
               <Route path="finance/expenses" element={<ExpensesPage />} />
               <Route path="finance/expenses/summary" element={<ExpensesPage />} />
+              <Route path="finance/expenses/accounts" element={<ExpensesPage />} />
               <Route path="finance/payments/create" element={<PaymentFormPage />} />
               <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
               <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />

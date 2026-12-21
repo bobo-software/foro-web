@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AppPageHeader } from '@/components/ComponentsIndex';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
@@ -7,11 +7,13 @@ import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useExpenseStore } from '@/stores/data/ExpenseStore';
+import { useAccountStore } from '@/stores/data/AccountStore';
 import StorageService from '@/services/storageService';
 import type { ExpenseCategory } from '@/types/expense';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_OPTIONS } from '@/types/expense';
 import { PAYMENT_METHODS } from '@/types/payment';
 import { localDateISO } from '@/utils/localDateISO';
+import { formatCurrency } from '@/utils/currency';
 import { expenseSchema } from '@/validation/schemas';
 
 const MAX_INVOICE_BYTES = 25 * 1024 * 1024;
@@ -28,12 +30,15 @@ function fileNameFromPath(path: string): string {
 export function ExpenseFormPage() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const expenseId = id ? Number(id) : null;
   const isEdit = expenseId != null && Number.isFinite(expenseId);
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const getExpense = useExpenseStore((s) => s.getExpense);
   const createExpense = useExpenseStore((s) => s.createExpense);
   const updateExpense = useExpenseStore((s) => s.updateExpense);
+  const accounts = useAccountStore((s) => s.accounts);
+  const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
 
   const [category, setCategory] = useState<ExpenseCategory | ''>('');
   const [amount, setAmount] = useState('');
@@ -42,6 +47,7 @@ export function ExpenseFormPage() {
   const [method, setMethod] = useState('card');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const [accountId, setAccountId] = useState(() => searchParams.get('account_id') ?? '');
   const [invoicePath, setInvoicePath] = useState<string | null>(null);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [removeInvoice, setRemoveInvoice] = useState(false);
@@ -50,6 +56,16 @@ export function ExpenseFormPage() {
   const [uploadingInvoice, setUploadingInvoice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+
+  useEffect(() => {
+    void fetchAccounts();
+  }, [fetchAccounts, businessId]);
+
+  useEffect(() => {
+    if (isEdit) return;
+    const preselect = searchParams.get('account_id');
+    if (preselect) setAccountId(preselect);
+  }, [isEdit, searchParams]);
 
   useEffect(() => {
     if (!isEdit || expenseId == null) return;
@@ -70,6 +86,7 @@ export function ExpenseFormPage() {
         setMethod(row.payment_method ?? 'card');
         setReference(row.reference ?? '');
         setNotes(row.notes ?? '');
+        setAccountId(row.account_id != null ? String(row.account_id) : '');
         setInvoicePath(row.invoice_path ?? null);
         setInvoiceFile(null);
         setRemoveInvoice(false);
@@ -114,6 +131,28 @@ export function ExpenseFormPage() {
     }
   }
 
+  const selectedAccount = accountId
+    ? accounts.find((account) => String(account.id) === accountId) ?? null
+    : null;
+  const parsedAmountPreview = Number(amount);
+  const accountOptions = [
+    { value: '', label: 'None — not paying towards an account' },
+    ...accounts
+      .filter((account) => !account.isArchived || String(account.id) === accountId)
+      .map((account) => ({
+        value: String(account.id),
+        label: `${account.name}${account.isArchived ? ' (archived)' : ''} — ${formatCurrency(account.balance, account.currency)}`,
+      })),
+  ];
+  const accountBalanceAfter =
+    selectedAccount && Number.isFinite(parsedAmountPreview) && parsedAmountPreview > 0
+      ? selectedAccount.balance - parsedAmountPreview
+      : null;
+  const accountOverpayment =
+    selectedAccount && Number.isFinite(parsedAmountPreview) && parsedAmountPreview > 0
+      ? parsedAmountPreview - selectedAccount.balance
+      : 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (businessId == null) {
@@ -121,6 +160,12 @@ export function ExpenseFormPage() {
       return;
     }
     const parsedAmount = Number(amount);
+    if (selectedAccount && parsedAmount > selectedAccount.balance) {
+      toast.error(
+        `Payment exceeds ${selectedAccount.name} balance of ${formatCurrency(selectedAccount.balance, selectedAccount.currency)}`,
+      );
+      return;
+    }
     const validation = expenseSchema.safeParse({
       business_id: businessId,
       date,
@@ -131,6 +176,7 @@ export function ExpenseFormPage() {
       reference: reference.trim() || undefined,
       notes: notes.trim() || undefined,
       invoice_path: removeInvoice ? null : invoicePath,
+      account_id: accountId ? Number(accountId) : null,
     });
     if (!validation.success) {
       toast.error(validation.error.issues[0]?.message ?? 'Check the expense details');
@@ -160,6 +206,7 @@ export function ExpenseFormPage() {
         reference: validation.data.reference ?? null,
         notes: validation.data.notes ?? null,
         invoice_path: nextInvoicePath,
+        account_id: validation.data.account_id ?? null,
       };
       if (isEdit && expenseId != null) {
         await updateExpense(expenseId, payload);
@@ -207,6 +254,42 @@ export function ExpenseFormPage() {
             }}
             required
           />
+          <div className="space-y-2">
+            <AppLabeledSelectInput
+              label="Pay towards account (optional)"
+              value={accountId}
+              options={accountOptions}
+              onChange={(e) => setAccountId(e.target.value)}
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Selecting an account records this expense as a payment toward its outstanding balance.
+              {accounts.length === 0 ? (
+                <>
+                  {' '}
+                  <Link
+                    to="/app/finance/expenses/accounts"
+                    className="font-medium text-indigo-600 no-underline hover:text-indigo-500 dark:text-indigo-400"
+                  >
+                    Add an account
+                  </Link>
+                </>
+              ) : null}
+            </p>
+            {selectedAccount && accountBalanceAfter != null ? (
+              accountOverpayment > 0.004 ? (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                  Exceeds the account balance of{' '}
+                  {formatCurrency(selectedAccount.balance, selectedAccount.currency)} by{' '}
+                  {formatCurrency(accountOverpayment, selectedAccount.currency)}.
+                </p>
+              ) : (
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  Balance after payment:{' '}
+                  {formatCurrency(Math.max(0, accountBalanceAfter), selectedAccount.currency)}
+                </p>
+              )
+            ) : null}
+          </div>
           <AppInputLabeled
             label="Amount *"
             type="number"

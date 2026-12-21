@@ -25,6 +25,8 @@ export interface Expense {
   receipt_path?: string | null;
   /** Storage path of an optional invoice/document for payment processing. */
   invoice_path?: string | null;
+  /** Optional debt/credit account this expense pays towards. */
+  account_id?: number | null;
   created_at?: string;
   updated_at?: string;
 }

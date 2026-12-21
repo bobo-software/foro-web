@@ -10,6 +10,7 @@ import { useBillStore } from '@/stores/data/BillStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useCompanyStore } from '@/stores/data/CompanyStore';
 import { useExpenseStore } from '@/stores/data/ExpenseStore';
+import { useAccountStore } from '@/stores/data/AccountStore';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
 import StorageService from '@/services/storageService';
 import { BillPaymentService } from '@/services/billService';
@@ -22,6 +23,7 @@ import { formatCurrency } from '@/utils/currency';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
 import { ExpensesSummaryPage } from './PaymentsSummaryPage';
+import { AccountsTab } from './AccountsTab';
 
 const BILL_STATUS_CLASSES: Record<string, string> = {
   unpaid: 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
@@ -55,6 +57,7 @@ interface UnifiedExpenseRow {
   notes: string;
   status: string;
   invoicePath: string | null;
+  accountName?: string;
   amount: number;
   currency?: string;
   expense?: Expense;
@@ -81,6 +84,8 @@ function ExpensesListContent() {
   const expensesLoading = useExpenseStore((s) => s.loading);
   const expensesError = useExpenseStore((s) => s.error);
   const fetchExpenses = useExpenseStore((s) => s.fetchExpenses);
+  const accounts = useAccountStore((s) => s.accounts);
+  const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
 
   const [paying, setPaying] = useState<Bill | null>(null);
   const [amount, setAmount] = useState('');
@@ -90,6 +95,7 @@ function ExpensesListContent() {
   const [saving, setSaving] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [accountFilter, setAccountFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [referencesByBill, setReferencesByBill] = useState<Map<number, string[]>>(new Map());
   const [viewingInvoiceId, setViewingInvoiceId] = useState<number | null>(null);
@@ -97,7 +103,8 @@ function ExpensesListContent() {
   useEffect(() => {
     void fetchCompanies();
     void fetchSuppliers();
-  }, [fetchCompanies, fetchSuppliers]);
+    void fetchAccounts();
+  }, [fetchAccounts, fetchCompanies, fetchSuppliers]);
 
   useEffect(() => {
     void fetchBills();
@@ -135,6 +142,26 @@ function ExpensesListContent() {
     }
     return map;
   }, [companies]);
+
+  const accountNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const account of accounts) map.set(account.id, account.name);
+    return map;
+  }, [accounts]);
+
+  const accountFilterOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All accounts' },
+      ...accounts
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((account) => ({
+          value: String(account.id),
+          label: account.isArchived ? `${account.name} (archived)` : account.name,
+        })),
+    ],
+    [accounts],
+  );
 
   const supplierNameById = useMemo(() => {
     const map = new Map<number, string>();
@@ -212,6 +239,10 @@ function ExpensesListContent() {
       notes: expense.notes?.trim() || '',
       status: 'recorded',
       invoicePath: expense.invoice_path ?? null,
+      accountName:
+        expense.account_id != null
+          ? accountNameById.get(expense.account_id) ?? 'Account'
+          : undefined,
       amount: Number(expense.amount) || 0,
       currency: expense.currency,
       expense,
@@ -237,13 +268,19 @@ function ExpensesListContent() {
         b.date.localeCompare(a.date) ||
         (b.expense?.id ?? b.bill?.id ?? 0) - (a.expense?.id ?? a.bill?.id ?? 0),
     );
-  }, [bills, billName, expenses, referencesByBill]);
+  }, [accountNameById, bills, billName, expenses, referencesByBill]);
 
   const filteredRows = useMemo(
     () =>
       unifiedRows.filter((row) => {
         if (typeFilter !== 'all' && row.kind !== typeFilter) return false;
         if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+        if (
+          accountFilter !== 'all' &&
+          (row.kind !== 'expense' || String(row.expense?.account_id ?? '') !== accountFilter)
+        ) {
+          return false;
+        }
         const category =
           row.kind === 'expense' && row.expense
             ? EXPENSE_CATEGORY_OPTIONS.find((option) => option.value === row.expense?.category)?.label
@@ -259,10 +296,11 @@ function ExpensesListContent() {
           category,
           method,
           row.typeLabel,
+          row.accountName ?? '',
           row.kind === 'bill' && row.bill?.purchase_order_id != null ? 'purchase order' : '',
         ]);
       }),
-    [typeFilter, statusFilter, search, unifiedRows],
+    [accountFilter, typeFilter, statusFilter, search, unifiedRows],
   );
 
   const columns = useMemo<AppDataTableColumn<UnifiedExpenseRow>[]>(
@@ -313,6 +351,19 @@ function ExpensesListContent() {
             ) : null}
           </div>
         ),
+      },
+      {
+        id: 'account',
+        header: 'Account',
+        cellClassName: 'text-slate-600 dark:text-slate-300',
+        render: (row) =>
+          row.accountName ? (
+            <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+              {row.accountName}
+            </span>
+          ) : (
+            <span className="text-slate-300 dark:text-slate-600">—</span>
+          ),
       },
       {
         id: 'status',
@@ -497,6 +548,12 @@ function ExpensesListContent() {
                 options={STATUS_FILTER_OPTIONS}
                 ariaLabel="Filter by status"
               />
+              <TableFilterSelect
+                value={accountFilter}
+                onChange={setAccountFilter}
+                options={accountFilterOptions}
+                ariaLabel="Filter by account"
+              />
             </TableToolbarStart>
             <TableToolbarEnd>
               <TableCount count={filteredRows.length} noun="expense" loading={loading} />
@@ -514,7 +571,7 @@ function ExpensesListContent() {
         loading={loading}
         error={error}
         emptyMessage={
-          search.trim() || typeFilter !== 'all' || statusFilter !== 'all'
+          search.trim() || typeFilter !== 'all' || statusFilter !== 'all' || accountFilter !== 'all'
             ? 'No expenses match your filters.'
             : 'No expenses yet. Record an expense or supplier bill.'
         }
@@ -560,12 +617,14 @@ function ExpensesListContent() {
 const EXPENSES_TABS = [
   { label: 'Summary', path: '/app/finance/expenses/summary' },
   { label: 'Expenses', path: '/app/finance/expenses' },
+  { label: 'Accounts', path: '/app/finance/expenses/accounts' },
 ] as const;
 
 export function ExpensesPage() {
   const location = useLocation();
   const normalizedPath = location.pathname.replace(/\/+$/, '');
   const isSummary = normalizedPath === '/app/finance/expenses/summary';
+  const isAccounts = normalizedPath === '/app/finance/expenses/accounts';
 
   return (
     <div className="space-y-4">
@@ -586,7 +645,13 @@ export function ExpensesPage() {
         }))}
       />
 
-      {isSummary ? <ExpensesSummaryPage /> : <ExpensesListContent />}
+      {isSummary ? (
+        <ExpensesSummaryPage />
+      ) : isAccounts ? (
+        <AccountsTab />
+      ) : (
+        <ExpensesListContent />
+      )}
     </div>
   );
 }
