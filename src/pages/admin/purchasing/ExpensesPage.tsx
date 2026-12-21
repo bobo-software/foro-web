@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
+import AppPageHeader from '@/components/elements/AppPageHeader';
 import { PageTabs } from '@/components/elements/PageTabs';
 import { TableCount, TableCreateButton, TableFilterSelect, TableSearchInput, TableToolbarEnd, TableToolbarStart, matchesSearch } from '@/components/elements/AppTableToolbar';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
@@ -630,14 +631,7 @@ export function ExpensesPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-none">
-          Expenses
-        </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Supplier bills and business expenses.
-        </p>
-      </div>
+      <AppPageHeader title="Expenses" subtitle="Supplier bills and business expenses." />
 
       <PageTabs
         ariaLabel="Expenses sections"
