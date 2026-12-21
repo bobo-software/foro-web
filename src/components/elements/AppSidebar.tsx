@@ -322,11 +322,11 @@ const AppSidebar = () => {
         {canUseBudgeting && navLink('/app/budgeting', 'Budgeting', <LuCalculator className="w-3.5 h-3.5" />)}
         {navLink('/app/items', 'Stock', <LuPackage className="w-3.5 h-3.5" />)}
         {navLink('/app/tasks', 'My tasks', <LuListChecks className="w-3.5 h-3.5" />)}
+        {navLink('/app/assistant', 'Matthew AI', <LuSparkles className="w-3.5 h-3.5" />)}
       </nav>
       <div className={`py-2 border-t flex flex-col gap-0 ${borderCls} ${collapsed ? 'px-1.5' : 'px-2'}`}>
         {navLink('/app/billing', 'Billing', <LuCreditCard className="w-3.5 h-3.5" />)}
         {navLink('/app/settings', 'Settings', <LuSettings className="w-3.5 h-3.5" />)}
-        {navLink('/app/assistant', 'Matthew AI', <LuSparkles className="w-3.5 h-3.5" />)}
       </div>
     </aside>
   );
