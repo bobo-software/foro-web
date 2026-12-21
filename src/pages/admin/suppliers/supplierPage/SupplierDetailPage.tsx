@@ -11,17 +11,19 @@ import {
   SupplierItemsTab,
   SupplierPurchaseOrdersTab,
   SupplierBillsTab,
+  SupplierAccountsTab,
   SupplierEditTab,
 } from './tabs';
 import { AppPageHeader } from '@/components/ComponentsIndex';
 
-type TabId = 'summary' | 'items' | 'orders' | 'bills' | 'edit';
+type TabId = 'summary' | 'items' | 'orders' | 'bills' | 'accounts' | 'edit';
 
 const TAB_BUTTONS: { id: TabId; label: string }[] = [
   { id: 'summary', label: 'Summary' },
   { id: 'items', label: 'Items' },
   { id: 'orders', label: 'Purchase orders' },
   { id: 'bills', label: 'Bills' },
+  { id: 'accounts', label: 'Accounts' },
   { id: 'edit', label: 'Edit' },
 ];
 
@@ -152,6 +154,7 @@ export function SupplierDetailPage() {
       {activeTab === 'items' && <SupplierItemsTab {...tabProps} />}
       {activeTab === 'orders' && <SupplierPurchaseOrdersTab {...tabProps} />}
       {activeTab === 'bills' && <SupplierBillsTab {...tabProps} />}
+      {activeTab === 'accounts' && <SupplierAccountsTab {...tabProps} />}
       {activeTab === 'edit' && <SupplierEditTab {...tabProps} />}
     </div>
   );

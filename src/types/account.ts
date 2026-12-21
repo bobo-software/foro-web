@@ -21,8 +21,11 @@ export interface Account {
   name: string;
   type: AccountType | string;
   currency: string;
+  supplierId: number | null;
   openingBalance: number;
   balance: number;
+  monthlyPayment: number | null;
+  paymentDay: number | null;
   notes: string | null;
   sortOrder: number;
   isArchived: boolean;
@@ -52,10 +55,42 @@ export interface CreateAccountInput {
   name: string;
   type?: AccountType;
   currency?: string;
+  supplierId?: number | null;
   balance?: number;
+  monthlyPayment?: number | null;
+  paymentDay?: number | null;
   notes?: string | null;
   sortOrder?: number;
   isArchived?: boolean;
 }
 
 export type UpdateAccountInput = Partial<Omit<CreateAccountInput, 'businessId'>>;
+
+export type AccountPayStatus =
+  | 'overdue'
+  | 'due_today'
+  | 'due_this_month'
+  | 'unscheduled'
+  | 'paid'
+  | 'no_balance';
+
+export interface AccountPayPlan {
+  id: number;
+  name: string;
+  supplierId: number | null;
+  balance: number;
+  currency: string;
+  monthlyPayment: number | null;
+  paymentDay: number | null;
+  dueDate: string | null;
+  suggestedPayment: number;
+  paidThisMonth: number;
+  remainingThisMonth: number;
+  status: AccountPayStatus;
+}
+
+export interface AccountPayPlanResponse {
+  month: string;
+  asOf: string;
+  accounts: AccountPayPlan[];
+}

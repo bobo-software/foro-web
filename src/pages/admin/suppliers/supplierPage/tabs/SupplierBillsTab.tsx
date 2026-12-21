@@ -72,7 +72,7 @@ export function SupplierBillsTab({ supplier, bills, loading }: SupplierTabProps)
   const [filterStatus, setFilterStatus] = useState('all');
   const [search, setSearch] = useState('');
   const recordHref =
-    supplier.id != null ? `/app/finance/bills/record-expense?supplierId=${supplier.id}` : '/app/finance/bills/record-expense';
+    supplier.id != null ? `/app/finance/expenses/create?supplier_id=${supplier.id}` : '/app/finance/expenses/create';
 
   const filtered = useMemo(
     () =>
@@ -104,7 +104,7 @@ export function SupplierBillsTab({ supplier, bills, loading }: SupplierTabProps)
           </TableToolbarStart>
           <TableToolbarEnd>
             <TableCount count={filtered.length} noun="bill" loading={loading} />
-            <TableCreateButton to={recordHref} label="Record supplier bill" />
+            <TableCreateButton to={recordHref} label="Add expense" />
           </TableToolbarEnd>
         </>
       }

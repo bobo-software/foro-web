@@ -492,11 +492,11 @@ function ExpensesListContent() {
             <button
               type="button"
               onClick={() =>
-                navigate(`/app/finance/bills/record-expense?supplierId=${row.id}`)
+                navigate(`/app/finance/expenses/create?type=supplier_bill&supplier_id=${row.id}`)
               }
               className="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400"
             >
-              Record supplier bill
+              Add expense
             </button>
           ) : null,
       },
@@ -557,11 +557,7 @@ function ExpensesListContent() {
             </TableToolbarStart>
             <TableToolbarEnd>
               <TableCount count={filteredRows.length} noun="expense" loading={loading} />
-              <TableCreateButton
-                to="/app/finance/bills/record-expense"
-                label="Record supplier bill"
-              />
-              <TableCreateButton to="/app/finance/expenses/create" label="Record expense" />
+              <TableCreateButton to="/app/finance/expenses/create" label="Add expense" />
             </TableToolbarEnd>
           </>
         }

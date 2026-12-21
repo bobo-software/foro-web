@@ -4,3 +4,4 @@ export { SupplierPurchaseOrdersTab } from './SupplierPurchaseOrdersTab';
 export { SupplierBillsTab } from './SupplierBillsTab';
 export { SupplierEditTab } from './SupplierEditTab';
 export type { SupplierTabProps } from './types';
+export { SupplierAccountsTab } from './SupplierAccountsTab';

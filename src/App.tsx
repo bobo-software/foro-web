@@ -68,6 +68,7 @@ const PurchaseOrderDetailPage = lazy(() => import('@pages/admin/purchasing/Purch
 const RecordExpensePage = lazy(() => import('@pages/admin/purchasing/RecordExpensePage').then((m) => ({ default: m.RecordExpensePage })));
 const ExpensesPage = lazy(() => import('@pages/admin/purchasing/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
 const ExpenseFormPage = lazy(() => import('@pages/admin/purchasing/ExpenseFormPage').then((m) => ({ default: m.ExpenseFormPage })));
+const ExpenseCreatePage = lazy(() => import('@pages/admin/purchasing/ExpenseCreatePage').then((m) => ({ default: m.ExpenseCreatePage })));
 const PayrollPage = lazy(() => import('@pages/admin/payroll/PayrollPage').then((m) => ({ default: m.PayrollPage })));
 const TaxPage = lazy(() => import('@pages/admin/tax/TaxPage').then((m) => ({ default: m.TaxPage })));
 const TaxOverviewPage = lazy(() => import('@pages/admin/tax/TaxOverviewPage').then((m) => ({ default: m.TaxOverviewPage })));
@@ -351,7 +352,7 @@ function App() {
               <Route path="finance/payments/create" element={<PaymentFormPage />} />
               <Route path="finance/payments/:id/edit" element={<PaymentFormPage />} />
               <Route path="finance/bills/record-expense" element={<RecordExpensePage />} />
-              <Route path="finance/expenses/create" element={<ExpenseFormPage />} />
+              <Route path="finance/expenses/create" element={<ExpenseCreatePage />} />
               <Route path="finance/expenses/:id/edit" element={<ExpenseFormPage />} />
               <Route path="finance/orders" element={<LegacyFinanceOrdersRedirect />} />
               <Route path="finance/orders/*" element={<LegacyFinanceOrdersRedirect />} />

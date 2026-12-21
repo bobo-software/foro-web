@@ -1,5 +1,5 @@
 import { foroApiClient } from '@/backend';
-import type { Account, AccountTransaction, CreateAccountInput, UpdateAccountInput } from '@/types/account';
+import type { Account, AccountPayPlanResponse, AccountTransaction, CreateAccountInput, UpdateAccountInput } from '@/types/account';
 
 const BASE = '/api/v1/accounts';
 
@@ -9,8 +9,11 @@ interface ApiAccountRow {
   name: string;
   type: string;
   currency: string;
+  supplierId: number | null;
   openingBalance: string | number;
   balance: string | number;
+  monthlyPayment: string | number | null;
+  paymentDay: number | null;
   notes: string | null;
   sortOrder: number;
   isArchived: boolean;
@@ -42,8 +45,11 @@ function fromApi(row: ApiAccountRow): Account {
     name: row.name,
     type: row.type,
     currency: row.currency,
+    supplierId: row.supplierId ?? null,
     openingBalance: Number(row.openingBalance) || 0,
     balance: Number(row.balance) || 0,
+    monthlyPayment: row.monthlyPayment != null ? Number(row.monthlyPayment) : null,
+    paymentDay: row.paymentDay ?? null,
     notes: row.notes,
     sortOrder: row.sortOrder,
     isArchived: Boolean(row.isArchived),
@@ -77,6 +83,32 @@ class AccountService {
 
   async delete(id: number): Promise<void> {
     await foroApiClient.delete(`${BASE}/${id}`);
+  }
+
+  async getPayPlan(businessId: number): Promise<AccountPayPlanResponse> {
+    const response = await foroApiClient.get<{
+      month: string;
+      asOf: string;
+      accounts: Array<Omit<AccountPayPlanResponse['accounts'][number], 'balance' | 'monthlyPayment' | 'suggestedPayment' | 'paidThisMonth' | 'remainingThisMonth'> & {
+        balance: string | number;
+        monthlyPayment: string | number | null;
+        suggestedPayment: string | number;
+        paidThisMonth: string | number;
+        remainingThisMonth: string | number;
+      }>;
+    }>(`${BASE}/pay-plan`, { businessId });
+    return {
+      month: response.data.month,
+      asOf: response.data.asOf,
+      accounts: response.data.accounts.map((row) => ({
+        ...row,
+        balance: Number(row.balance) || 0,
+        monthlyPayment: row.monthlyPayment != null ? Number(row.monthlyPayment) : null,
+        suggestedPayment: Number(row.suggestedPayment) || 0,
+        paidThisMonth: Number(row.paidThisMonth) || 0,
+        remainingThisMonth: Number(row.remainingThisMonth) || 0,
+      })),
+    };
   }
 
   async getTransactions(id: number): Promise<AccountTransaction[]> {

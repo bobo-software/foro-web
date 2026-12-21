@@ -58,7 +58,7 @@ export function SupplierSummaryTab({ supplier, purchaseOrders, bills, loading }:
   const nextDateTone =
     nextDate && nextDate < today ? 'overdue' : nextDate === today ? 'today' : 'upcoming';
   const recordHref =
-    supplier.id != null ? `/app/finance/bills/record-expense?supplierId=${supplier.id}` : '/app/finance/bills/record-expense';
+    supplier.id != null ? `/app/finance/expenses/create?supplier_id=${supplier.id}` : '/app/finance/expenses/create';
 
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-700">
@@ -196,7 +196,7 @@ export function SupplierSummaryTab({ supplier, purchaseOrders, bills, loading }:
             )}
           </dl>
           <Link to={recordHref} className="inline-block mt-3 text-xs font-medium text-indigo-600 dark:text-indigo-400 no-underline">
-            Record supplier bill
+            Add expense
           </Link>
         </div>
       )}

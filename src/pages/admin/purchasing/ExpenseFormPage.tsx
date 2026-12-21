@@ -41,7 +41,7 @@ export function ExpenseFormPage() {
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
 
   const [category, setCategory] = useState<ExpenseCategory | ''>('');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(() => (!isEdit ? searchParams.get('amount') ?? '' : ''));
   const [date, setDate] = useState(localDateISO);
   const [payee, setPayee] = useState('');
   const [method, setMethod] = useState('card');
