@@ -4,10 +4,8 @@ import {
   LuCircleAlert,
   LuLoaderCircle,
   LuPlus,
-  LuSparkles,
   LuTrash2,
 } from 'react-icons/lu';
-import AppPageHeader from '@/components/elements/AppPageHeader';
 import { AssistantLockedTeaser } from '@/components/assistant/AssistantLockedTeaser';
 import { AssistantUsageMeter } from '@/components/assistant/AssistantUsageMeter';
 import { AssistantWorkspace } from '@/components/assistant/AssistantWorkspace';
@@ -67,25 +65,7 @@ export function AssistantPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[520px] flex-col gap-4">
-      <AppPageHeader
-        icon={<LuSparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />}
-        title="Matthew AI"
-        subtitle="Chat, scan receipts & invoices, draft records and dictate prompts."
-        actions={
-          unlocked && businessId != null ? (
-            <button
-              type="button"
-              onClick={() => void newConversation(businessId)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 transition-colors"
-            >
-              <LuPlus className="h-3.5 w-3.5" />
-              New chat
-            </button>
-          ) : undefined
-        }
-      />
-
+    <div className="flex h-full min-h-[520px] flex-col gap-4">
       {accessLoading && !access ? (
         <div className="flex flex-1 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400">
           <LuLoaderCircle className="h-6 w-6 animate-spin" />
@@ -111,17 +91,27 @@ export function AssistantPage() {
       ) : unlocked && businessId != null ? (
         <div className="flex min-h-0 flex-1 gap-4">
           <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 md:flex">
-            <div className="border-b border-slate-200 dark:border-slate-700 px-3 py-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Conversations
-              </p>
+            <div className="border-b border-slate-200 dark:border-slate-700 px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Conversations
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void newConversation(businessId)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-indigo-700"
+                >
+                  <LuPlus className="h-3 w-3" />
+                  New chat
+                </button>
+              </div>
               <input
                 type="search"
                 value={conversationSearch}
                 onChange={(event) => setConversationSearch(event.target.value)}
                 placeholder="Search chats…"
                 aria-label="Search conversations"
-                className="mt-2 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
               />
             </div>
             <div className="flex-1 overflow-y-auto p-1.5">
@@ -207,23 +197,34 @@ export function AssistantPage() {
                   {assistantTierLabel(access?.tier)} plan · English · previews need your confirmation
                 </p>
               </div>
-              <select
-                className="max-w-[45%] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 md:hidden"
-                value={activeConversationId ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (!value) void newConversation(businessId);
-                  else void selectConversation(Number(value), businessId);
-                }}
-                aria-label="Switch conversation"
-              >
-                <option value="">New chat</option>
-                {conversations.map((conversation) => (
-                  <option key={conversation.id} value={conversation.id}>
-                    {conversation.title || 'Untitled chat'}
-                  </option>
-                ))}
-              </select>
+              <div className="flex shrink-0 items-center gap-2 md:hidden">
+                <select
+                  className="max-w-[45%] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
+                  value={activeConversationId ?? ''}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (!value) void newConversation(businessId);
+                    else void selectConversation(Number(value), businessId);
+                  }}
+                  aria-label="Switch conversation"
+                >
+                  <option value="">New chat</option>
+                  {conversations.map((conversation) => (
+                    <option key={conversation.id} value={conversation.id}>
+                      {conversation.title || 'Untitled chat'}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void newConversation(businessId)}
+                  title="New chat"
+                  aria-label="New chat"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  <LuPlus className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <AssistantWorkspace businessId={businessId} />
           </section>

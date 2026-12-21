@@ -176,7 +176,7 @@ export function AppDataTable<T>({
                 ? monthRows.map((entry) =>
                     entry.kind === 'header' ? (
                       <tr key={entry.key}>
-                        <td colSpan={columns.length} className="px-3 pb-1 pt-2.5">
+                        <td colSpan={columns.length} className="px-3 pb-2 pt-5">
                           <div className="flex items-center gap-2">
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
                             <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
