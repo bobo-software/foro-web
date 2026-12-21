@@ -89,16 +89,6 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-              {account.name}
-            </h2>
-            {account.isArchived ? (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-                Archived
-              </span>
-            ) : null}
-          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {typeLabel(account.type)}
             {supplier ? ` · ${supplier.name}` : ''} · {account.currency}

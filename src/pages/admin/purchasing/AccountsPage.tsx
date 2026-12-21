@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { Link, useLocation, useMatch, useSearchParams } from 'react-router-dom';
-import { LuArrowLeft } from 'react-icons/lu';
+import { useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
+import AppPageHeader from '@/components/elements/AppPageHeader';
 import { PageTabs } from '@/components/elements/PageTabs';
 import { useAccountStore } from '@/stores/data/AccountStore';
 import { AccountsTab } from './AccountsTab';
@@ -9,6 +9,7 @@ import { AccountForm } from './AccountForm';
 import { AccountPaymentsView } from './AccountPaymentsView';
 
 export function AccountsPage() {
+  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const accounts = useAccountStore((s) => s.accounts);
@@ -50,29 +51,21 @@ export function AccountsPage() {
   let content: React.ReactNode;
   if (isNew) {
     content = (
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Add account</h2>
-        <AccountForm
-          initialSupplierId={
-            initialSupplierId != null && Number.isInteger(initialSupplierId) && initialSupplierId > 0
-              ? initialSupplierId
-              : null
-          }
-        />
-      </div>
+      <AccountForm
+        initialSupplierId={
+          initialSupplierId != null && Number.isInteger(initialSupplierId) && initialSupplierId > 0
+            ? initialSupplierId
+            : null
+        }
+      />
     );
   } else if (accountId != null && editMatch) {
-    content = (
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Edit account</h2>
-        {account ? (
-          <AccountForm account={account} />
-        ) : (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {loading ? 'Loading account…' : 'Account not found.'}
-          </p>
-        )}
-      </div>
+    content = account ? (
+      <AccountForm account={account} />
+    ) : (
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        {loading ? 'Loading account…' : 'Account not found.'}
+      </p>
     );
   } else if (accountId != null && paymentsMatch) {
     content = <AccountPaymentsView accountId={accountId} />;
@@ -87,16 +80,33 @@ export function AccountsPage() {
     return <AccountsTab />;
   }
 
+  const headerTitle = isNew
+    ? 'Add account'
+    : account?.name ?? (loading ? 'Loading account…' : accountId != null ? 'Account not found' : 'Accounts');
+  const headerSubtitle = isNew
+    ? 'Add a loan, credit card, store or supplier account'
+    : paymentsMatch
+      ? 'Payment history'
+      : editMatch
+        ? 'Edit account'
+        : 'Account details';
+
   return (
-    <div className="space-y-2">
-      <div>
-        <Link
-          to="/app/finance/expenses/accounts"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 no-underline shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-        >
-          <LuArrowLeft className="h-3.5 w-3.5" /> Back to expenses
-        </Link>
-      </div>
+    <div className="space-y-3">
+      <AppPageHeader
+        title={headerTitle}
+        subtitle={headerSubtitle}
+        showBackButton
+        backButtonText="Back to expenses"
+        onBackClick={() => navigate('/app/finance/expenses/accounts')}
+        actions={
+          account?.isArchived ? (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+              Archived
+            </span>
+          ) : undefined
+        }
+      />
 
       {tabs.length > 0 ? <PageTabs ariaLabel="Accounts sections" tabs={tabs} /> : null}
 
