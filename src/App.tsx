@@ -109,6 +109,7 @@ const SettingsPage = lazy(() => import('@/pages/admin/settings/SettingsPage').th
 const BusinessSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.BusinessSettingsTab })));
 const BankingSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.BankingSettingsTab })));
 const DocumentSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.DocumentSettingsTab })));
+const StatementsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.StatementsSettingsTab })));
 const PreferencesSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.PreferencesSettingsTab })));
 const TeamSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.TeamSettingsTab })));
 const ConnectionsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.ConnectionsSettingsTab })));
@@ -423,6 +424,7 @@ function App() {
                 <Route index element={<BusinessSettingsTab />} />
                 <Route path="banking" element={<BankingSettingsTab />} />
                 <Route path="documents" element={<DocumentSettingsTab />} />
+                <Route path="statements" element={<StatementsSettingsTab />} />
                 <Route path="preferences" element={<PreferencesSettingsTab />} />
                 <Route path="team" element={<TeamSettingsTab />} />
                 <Route path="connections" element={<ConnectionsSettingsTab />} />

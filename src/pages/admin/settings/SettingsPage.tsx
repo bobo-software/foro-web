@@ -7,6 +7,7 @@ const SETTINGS_TABS = [
   { to: '/app/settings', label: 'Company', exact: true },
   { to: '/app/settings/banking', label: 'Banking', exact: false },
   { to: '/app/settings/documents', label: 'Documents', exact: false },
+  { to: '/app/settings/statements', label: 'Statements', exact: false },
   { to: '/app/settings/preferences', label: 'Preferences', exact: false },
   { to: '/app/settings/team', label: 'Team', exact: false },
   { to: '/app/settings/connections', label: 'Connections', exact: false },
