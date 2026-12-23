@@ -138,6 +138,11 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
     if (newId == null) {
       throw new Error('Invoice was created but no id was returned');
     }
+    set((state) => ({
+      invoices: state.invoices.some((row) => row.id === newId)
+        ? state.invoices
+        : [created, ...state.invoices],
+    }));
     return newId;
   },
 
@@ -147,7 +152,13 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
     // the header (including any status change chosen on the form) last.
     await InvoiceItemService.deleteByInvoiceId(invoiceId);
     if (lines.length) await InvoiceItemService.insertMany(invoiceId, lines);
-    await InvoiceService.update(invoiceId, row);
+    const result = await InvoiceService.update(invoiceId, row);
+    if (result.invoice?.id != null) {
+      const saved = result.invoice;
+      set((state) => ({
+        invoices: state.invoices.map((item) => (item.id === invoiceId ? { ...item, ...saved } : item)),
+      }));
+    }
   },
 
   markInvoicePaid: async (invoiceId, input) => {

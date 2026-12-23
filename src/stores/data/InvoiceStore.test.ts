@@ -60,18 +60,24 @@ describe('InvoiceStore.createInvoiceWithLines', () => {
   beforeEach(() => {
     hoisted.createFull.mockReset().mockResolvedValue({ id: 42 });
     hoisted.update.mockReset().mockResolvedValue({ rowCount: 1 });
+    useInvoiceStore.setState({ invoices: [] });
     hoisted.cancel.mockReset();
     hoisted.insertMany.mockReset();
     hoisted.deleteByInvoiceId.mockReset();
   });
 
-  it('creates the header and lines with one atomic API call', async () => {
+  it('creates the header and lines with one atomic API call and adds it to the store', async () => {
+    const created = { ...header, id: 42, status: 'draft' as const } as unknown as Invoice;
+    hoisted.createFull.mockResolvedValue(created);
+    useInvoiceStore.setState({ invoices: [] });
+
     const id = await useInvoiceStore.getState().createInvoiceWithLines(header, lines);
 
     expect(id).toBe(42);
     expect(hoisted.createFull).toHaveBeenCalledTimes(1);
     expect(hoisted.createFull).toHaveBeenCalledWith(header, lines);
     expect(hoisted.insertMany).not.toHaveBeenCalled();
+    expect(useInvoiceStore.getState().invoices).toEqual([created]);
   });
 
   it('surfaces a create without an id instead of writing orphan lines', async () => {
@@ -84,10 +90,16 @@ describe('InvoiceStore.createInvoiceWithLines', () => {
     expect(hoisted.insertMany).not.toHaveBeenCalled();
   });
 
-  it('sends the chosen status with a form save', async () => {
+  it('sends the chosen status with a form save and replaces the cached row', async () => {
+    const existing = { ...header, id: 42, status: 'draft' as const } as unknown as Invoice;
+    const saved = { ...existing, status: 'sent' as const, invoice_number: '0031' };
+    useInvoiceStore.setState({ invoices: [existing] });
+    hoisted.update.mockResolvedValueOnce({ rowCount: 1, invoice: saved });
+
     await useInvoiceStore.getState().saveInvoiceWithLines(42, { ...header, status: 'sent' }, lines);
 
     expect(hoisted.update).toHaveBeenCalledWith(42, expect.objectContaining({ status: 'sent' }));
+    expect(useInvoiceStore.getState().invoices).toEqual([saved]);
   });
 
   it('replaces the cached row after cancelling', async () => {
