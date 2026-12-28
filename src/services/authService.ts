@@ -39,7 +39,8 @@ interface ApiUser {
 export interface AuthTokensResponse {
   user: ApiUser;
   accessToken: string;
-  refreshToken: string;
+  /** Kept optional: browsers receive the refresh token via an HttpOnly cookie. */
+  refreshToken?: string;
 }
 
 export interface AuthIdentity {
@@ -83,7 +84,9 @@ function mapApiUserToSessionUser(payload: AuthTokensResponse): SessionUser {
 export function applyAuthSession(payload: AuthTokensResponse): SessionUser {
   const sessionUser = mapApiUserToSessionUser(payload);
   TokenManager.setAccessToken(payload.accessToken);
-  TokenManager.setRefreshToken(payload.refreshToken);
+  // Browsers keep the refresh token in an HttpOnly cookie; clear any legacy
+  // localStorage copy left over from before the cookie migration.
+  TokenManager.clearRefreshToken();
   useAuthStore.getState().login(sessionUser);
   return sessionUser;
 }

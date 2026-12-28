@@ -1,6 +1,8 @@
 server {
     listen ${PORT};
     server_name foro.co.za;
+    server_tokens off;
+    include /etc/nginx/snippets/security-headers.conf;
 
     root /usr/share/nginx/html;
     index index.html;
@@ -13,7 +15,8 @@ server {
     error_page 404 /index.html;
 
     location = /index.html {
-        add_header Cache-Control "no-cache, must-revalidate";
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     # Allow large file uploads (optional)
@@ -23,6 +26,7 @@ server {
     location ~* \.(?:ico|css|js|gif|jpe?g|png|woff2?|eot|ttf|svg)$ {
         expires 6M;
         access_log off;
-        add_header Cache-Control "public";
+        add_header Cache-Control "public" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 }

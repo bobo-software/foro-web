@@ -31,18 +31,17 @@ export function useTokenRefresh() {
       if (TokenManager.isTokenExpired(API_CONFIG.tokenRefreshBuffer)) {
         logger.log('Token expiring soon, proactively refreshing...');
 
-        const refreshToken = TokenManager.getRefreshToken();
-        if (!refreshToken) return;
+        const legacyRefreshToken = TokenManager.getRefreshToken();
 
         try {
-          const response = await foroApiClient.post<{ accessToken?: string; refreshToken?: string }>(
+          const response = await foroApiClient.post<{ accessToken?: string }>(
             API_CONFIG.endpoints.refresh,
-            { refreshToken }
+            legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}
           );
 
-          if (response.data?.accessToken && response.data?.refreshToken) {
+          if (response.data?.accessToken) {
             TokenManager.setAccessToken(response.data.accessToken);
-            TokenManager.setRefreshToken(response.data.refreshToken);
+            TokenManager.clearRefreshToken();
             logger.log('Token proactively refreshed');
           }
         } catch (error) {

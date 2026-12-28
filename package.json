@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:sec": "infisical run --env=dev -- npm run test",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "postbuild": "node scripts/generate-security-headers.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -31,7 +32,7 @@
     "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
-    "jspdf": "^2.5.2",
+    "jspdf": "^4.2.1",
     "jwt-decode": "^4.0.0",
     "material-react-table": "^3.2.1",
     "motion": "^14.0.0",
@@ -74,5 +75,9 @@
   },
   "overrides": {
     "vite": "npm:rolldown-vite@7.2.5"
+  },
+  "allowScripts": {
+    "browser-tabs-lock@1.3.0": true,
+    "core-js@3.48.0": true
   }
 }

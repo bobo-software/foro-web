@@ -87,19 +87,22 @@ export function createSseParser(onData: (data: string) => void): SseParser {
 }
 
 async function refreshAuthToken(): Promise<boolean> {
-  const refreshToken = TokenManager.getRefreshToken();
-  if (!refreshToken) return false;
+  const legacyRefreshToken = TokenManager.getRefreshToken();
   try {
     const response = await fetch(`${API_CONFIG.apiUrl}${API_CONFIG.endpoints.refresh}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Foro-Client': 'web',
+      },
+      body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
     });
     if (!response.ok) return false;
     const body = await response.json();
-    if (body?.success && body.data?.accessToken && body.data?.refreshToken) {
+    if (body?.success && body.data?.accessToken) {
       TokenManager.setAccessToken(body.data.accessToken);
-      TokenManager.setRefreshToken(body.data.refreshToken);
+      TokenManager.clearRefreshToken();
       return true;
     }
   } catch {
@@ -248,10 +251,12 @@ export class AssistantService {
       try {
         response = await fetch(url, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
             'Content-Type': 'application/json',
             Accept: 'text/event-stream',
+            'X-Foro-Client': 'web',
           },
           body: JSON.stringify(body),
           signal: options.signal,

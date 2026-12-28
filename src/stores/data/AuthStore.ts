@@ -72,10 +72,11 @@ const useAuthStore = create<AuthState>()(
 
       logout: async () => {
         try {
-          const refreshToken = TokenManager.getRefreshToken();
-          if (refreshToken) {
-            await foroApiClient.post(API_CONFIG.endpoints.logout, { refreshToken });
-          }
+          const legacyRefreshToken = TokenManager.getRefreshToken();
+          await foroApiClient.post(
+            API_CONFIG.endpoints.logout,
+            legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}
+          );
         } catch (error) {
           console.error('Logout API call failed:', error);
         } finally {

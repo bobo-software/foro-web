@@ -18,7 +18,7 @@ export interface ApiResponse<T> {
 
 interface RefreshResponseData {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
 }
 
 interface RetryConfig {
@@ -68,7 +68,10 @@ export class ForoApiClient {
   }
 
   private buildHeaders(customHeaders: Record<string, string> = {}, isFormData = false): HeadersInit {
-    const headers: Record<string, string> = { ...customHeaders };
+    const headers: Record<string, string> = {
+      'X-Foro-Client': 'web',
+      ...customHeaders,
+    };
 
     const jwtToken = TokenManager.getAccessToken();
     if (jwtToken && !headers['Authorization']) {
@@ -107,14 +110,19 @@ export class ForoApiClient {
   }
 
   private async refreshAccessToken(): Promise<RefreshResponseData | null> {
-    const refreshToken = TokenManager.getRefreshToken();
-    if (!refreshToken) return null;
+    // Legacy sessions may still hold a refresh token in localStorage; send it
+    // once so the server can migrate the browser to the HttpOnly cookie.
+    const legacyRefreshToken = TokenManager.getRefreshToken();
 
     try {
       const response = await fetch(`${this.apiUrl}${API_CONFIG.endpoints.refresh}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Foro-Client': 'web',
+        },
+        body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
       });
 
       if (!response.ok) {
@@ -122,7 +130,7 @@ export class ForoApiClient {
       }
 
       const body: ApiResponse<RefreshResponseData> = await response.json();
-      if (body.success && body.data?.accessToken && body.data?.refreshToken) {
+      if (body.success && body.data?.accessToken) {
         return body.data;
       }
       return null;
@@ -175,7 +183,7 @@ export class ForoApiClient {
 
       if (refreshed) {
         TokenManager.setAccessToken(refreshed.accessToken);
-        TokenManager.setRefreshToken(refreshed.refreshToken);
+        TokenManager.clearRefreshToken();
 
         this.onTokenRefreshed(refreshed.accessToken);
 
@@ -217,7 +225,13 @@ export class ForoApiClient {
       finalBody = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
     }
 
-    const response = await fetch(url, { ...options, method, headers, body: finalBody });
+    const response = await fetch(url, {
+      ...options,
+      method,
+      headers,
+      body: finalBody,
+      credentials: 'include',
+    });
     const data = await response.json();
 
     if (!response.ok) {
@@ -273,6 +287,7 @@ export class ForoApiClient {
           headers,
           body: finalBody,
           signal: controller.signal,
+          credentials: 'include',
         });
 
         clearTimeout(timeoutId);

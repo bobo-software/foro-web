@@ -52,6 +52,7 @@ RUN --mount=type=secret,id=infisical_token,required=false \
 FROM nginx:alpine
 
 COPY --from=build /app/dist /usr/share/nginx/html
+RUN mkdir -p /etc/nginx/snippets && cp /usr/share/nginx/html/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # nginx:alpine's entrypoint runs envsubst over /etc/nginx/templates/*.template
 # into /etc/nginx/conf.d/ at container start, so `listen ${PORT}` resolves from
 # the runtime env var — lets staging/prod share this image on different ports.

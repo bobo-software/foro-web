@@ -22,7 +22,7 @@ vi.mock('../stores/data/AuthStore', () => ({
 vi.mock('./TokenManager', () => ({
   TokenManager: {
     setAccessToken: vi.fn(),
-    setRefreshToken: vi.fn(),
+    clearRefreshToken: vi.fn(),
     getAccessToken: vi.fn(() => 'access-1'),
     clearAll: vi.fn(),
   },
@@ -57,7 +57,7 @@ describe('authService Google SSO', () => {
     hoisted.setError.mockReset();
     hoisted.clearError.mockReset();
     vi.mocked(TokenManager.setAccessToken).mockReset();
-    vi.mocked(TokenManager.setRefreshToken).mockReset();
+    vi.mocked(TokenManager.clearRefreshToken).mockReset();
   });
 
   it('logs in with a Google ID token and applies the returned session', async () => {
@@ -68,7 +68,7 @@ describe('authService Google SSO', () => {
     expect(post).toHaveBeenCalledWith('/api/v1/auth/google', { idToken: 'google-id-token' });
     expect(user.email).toBe('ada@example.com');
     expect(TokenManager.setAccessToken).toHaveBeenCalledWith('access-1');
-    expect(TokenManager.setRefreshToken).toHaveBeenCalledWith('refresh-1');
+    expect(TokenManager.clearRefreshToken).toHaveBeenCalled();
     expect(hoisted.login).toHaveBeenCalledWith(
       expect.objectContaining({ id: 7, email: 'ada@example.com', name: 'Ada Lovelace' }),
     );
