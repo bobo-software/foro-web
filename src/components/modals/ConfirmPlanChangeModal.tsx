@@ -72,7 +72,26 @@ export function ConfirmPlanChangeModal({
     try {
       const result = await changePlan(businessId, targetTier, targetPeriod, customerEmail, password);
       if (!result) {
-        setError(useSubscriptionStore.getState().error || 'Failed to change your plan. Please try again.');
+        const store = useSubscriptionStore.getState();
+        // Saved card is missing/invalid (e.g. test-mode authorization left over from
+        // before go-live, or a revoked card). Fall back to hosted Paystack checkout
+        // to capture a fresh live card instead of dead-ending on an error.
+        if (store.errorCode === 'NO_SAVED_AUTHORIZATION' && targetTier !== 'free') {
+          setError('Redirecting you to secure checkout…');
+          const paymentUrl = await store.startPaidCheckout(
+            businessId,
+            targetTier,
+            customerEmail,
+            targetPeriod,
+          );
+          if (paymentUrl) {
+            window.location.href = paymentUrl;
+            return;
+          }
+          setError(useSubscriptionStore.getState().error || 'Failed to start checkout. Please try again.');
+          return;
+        }
+        setError(store.error || 'Failed to change your plan. Please try again.');
         return;
       }
       onSuccess(result);

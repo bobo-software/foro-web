@@ -15,6 +15,8 @@ interface SubscriptionState {
   currentSubscription: BusinessSubscription | null;
   loading: boolean;
   error: string | null;
+  /** Machine-readable error code from the last failed API call (e.g. NO_SAVED_AUTHORIZATION). */
+  errorCode: string | null;
   fetchForBusiness: (businessId: number) => Promise<void>;
   /** Loads the business's subscription, auto-creating an active Free row if none exists yet. */
   ensureSubscription: (businessId: number) => Promise<void>;
@@ -42,6 +44,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   currentSubscription: null,
   loading: false,
   error: null,
+  errorCode: null,
 
   fetchForBusiness: async (businessId: number) => {
     set({ loading: true, error: null });
@@ -127,14 +130,16 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     customerEmail: string,
     password: string
   ) => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, errorCode: null });
     try {
       const result = await SubscriptionService.changePlan(businessId, tier, period, customerEmail, password);
-      set({ currentSubscription: result.subscription, loading: false });
+      set({ currentSubscription: result.subscription, loading: false, errorCode: null });
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to change your plan';
-      set({ error: message, loading: false });
+      const errorCode =
+        (err as { data?: { error?: string } })?.data?.error ?? null;
+      set({ error: message, loading: false, errorCode });
       return null;
     }
   },
