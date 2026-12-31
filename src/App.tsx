@@ -33,6 +33,18 @@ const PrivacyPolicy = lazy(() => import('@pages/legal/PrivacyPolicy').then((m) =
 const TermsOfService = lazy(() => import('@pages/legal/TermsOfService').then((m) => ({ default: m.TermsOfService })));
 const AccountDeletion = lazy(() => import('@pages/legal/AccountDeletion').then((m) => ({ default: m.AccountDeletion })));
 const Support = lazy(() => import('@pages/legal/Support').then((m) => ({ default: m.Support })));
+const VatCalculatorPage = lazy(() =>
+  import('@pages/public/VatCalculatorPage').then((m) => ({ default: m.VatCalculatorPage }))
+);
+const InvoiceGeneratorPage = lazy(() =>
+  import('@pages/public/InvoiceGeneratorPage').then((m) => ({ default: m.InvoiceGeneratorPage }))
+);
+const ComparePage = lazy(() => import('@pages/public/ComparePage').then((m) => ({ default: m.ComparePage })));
+const GuideInvoiceSouthAfricaPage = lazy(() =>
+  import('@pages/public/GuideInvoiceSouthAfricaPage').then((m) => ({
+    default: m.GuideInvoiceSouthAfricaPage,
+  }))
+);
 const Onboard = lazy(() => import('@pages/admin/Onboard').then((m) => ({ default: m.Onboard })));
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((m) => ({ default: m.AppLayout })));
 const DashboardPage = lazy(() => import('@pages/admin/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -272,6 +284,11 @@ function App() {
             <Route path="/account-deletion" element={<AccountDeletion />} />
             <Route path="/data-deletion" element={<Navigate to="/account-deletion" replace />} />
             <Route path="/support" element={<Support />} />
+            <Route path="/tools/vat-calculator" element={<VatCalculatorPage />} />
+            <Route path="/tools/invoice-generator" element={<InvoiceGeneratorPage />} />
+            <Route path="/guides/how-to-create-an-invoice-south-africa" element={<GuideInvoiceSouthAfricaPage />} />
+            <Route path="/compare/:slug" element={<ComparePage />} />
+            <Route path="/compare" element={<Navigate to="/compare/foro-vs-sage" replace />} />
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="/superadmin/request-logs" element={<Navigate to="/app/request-logs" replace />} />
             <Route path="/superadmin/known-companies" element={<Navigate to="/app/known-companies" replace />} />

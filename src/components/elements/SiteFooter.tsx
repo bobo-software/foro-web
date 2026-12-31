@@ -20,7 +20,7 @@ export function SiteFooter() {
       <div className="pointer-events-none absolute -bottom-24 right-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
 
       <div className="relative mx-auto max-w-6xl px-4 pb-8 pt-14 sm:px-6">
-        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
           <div className="col-span-2 max-w-sm space-y-4 md:col-span-1">
             <Link to="/" className="inline-flex items-center gap-2.5 text-white no-underline">
               <img
@@ -52,6 +52,35 @@ export function SiteFooter() {
                   </a>
                 </li>
               ))}
+            </ul>
+          </nav>
+
+          <nav aria-label="Free resources">
+            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-500">Resources</h2>
+            <ul className="space-y-2.5">
+              <li>
+                <Link to="/tools/vat-calculator" className="text-sm text-slate-400 no-underline transition-colors hover:text-white">
+                  VAT calculator
+                </Link>
+              </li>
+              <li>
+                <Link to="/tools/invoice-generator" className="text-sm text-slate-400 no-underline transition-colors hover:text-white">
+                  Invoice template
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/guides/how-to-create-an-invoice-south-africa"
+                  className="text-sm text-slate-400 no-underline transition-colors hover:text-white"
+                >
+                  Invoice guide
+                </Link>
+              </li>
+              <li>
+                <Link to="/compare/foro-vs-sage" className="text-sm text-slate-400 no-underline transition-colors hover:text-white">
+                  Compare Foro
+                </Link>
+              </li>
             </ul>
           </nav>
 

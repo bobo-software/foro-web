@@ -11,9 +11,11 @@ import { WorkflowSection } from './landing/WorkflowSection';
 import { PricingSection } from './landing/PricingSection';
 import { FaqSection } from './landing/FaqSection';
 import { WhyForoSection } from './landing/WhyForoSection';
+import { FreeToolsSection } from './landing/FreeToolsSection';
 import { EASE, Reveal, RotatingWord } from './landing/motionPrimitives';
 import { SiteFooter } from '@/components/elements/SiteFooter';
 import { trackEvent } from '@/utils/analytics';
+import { DEFAULT_PAGE_DESCRIPTION, DEFAULT_PAGE_TITLE, usePageSeo } from '@/hooks/usePageSeo';
 
 const TRUST_POINTS = [
   'Built for South African businesses',
@@ -29,6 +31,11 @@ const ROTATING_WORDS = ['simplified', 'on autopilot', 'done right'];
 
 export function Landing() {
   const navigate = useNavigate();
+  usePageSeo({
+    title: DEFAULT_PAGE_TITLE,
+    description: DEFAULT_PAGE_DESCRIPTION,
+    path: '/',
+  });
   const hasRedirected = useRef(false);
   useEffect(() => {
     if (hasRedirected.current) return;
@@ -259,6 +266,7 @@ export function Landing() {
           <WorkflowSection />
           <PricingSection />
           <FaqSection />
+          <FreeToolsSection />
 
           {/* Closing CTA */}
           <Reveal className="max-w-6xl mx-auto w-full mt-32 sm:mt-40">

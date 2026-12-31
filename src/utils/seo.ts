@@ -40,6 +40,12 @@ export function buildRobotsTxt(origin: string): string {
 /** Indexable public pages included in sitemap.xml. */
 export const SITEMAP_PAGES = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },
+  { path: '/tools/vat-calculator', changefreq: 'monthly', priority: '0.8' },
+  { path: '/tools/invoice-generator', changefreq: 'monthly', priority: '0.8' },
+  { path: '/guides/how-to-create-an-invoice-south-africa', changefreq: 'monthly', priority: '0.7' },
+  { path: '/compare/foro-vs-sage', changefreq: 'monthly', priority: '0.7' },
+  { path: '/compare/foro-vs-xero', changefreq: 'monthly', priority: '0.7' },
+  { path: '/compare/foro-vs-quickbooks', changefreq: 'monthly', priority: '0.7' },
   { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
   { path: '/terms', changefreq: 'yearly', priority: '0.3' },
   { path: '/account-deletion', changefreq: 'yearly', priority: '0.3' },
