@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { LuBuilding2, LuCheck, LuFileText, LuUsers } from 'react-icons/lu';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-import { useSubscriptionStore } from '@/stores/data/SubscriptionStore';
+import { getEffectiveTier, useSubscriptionStore } from '@/stores/data/SubscriptionStore';
 import { usePricingStore } from '@/stores/data/PricingStore';
 import { useIsBusinessOwner } from '@/hooks/useBusinessRole';
 import { useSubscriptionUsage, type UsageMetric } from '@/hooks/useSubscriptionUsage';
@@ -95,11 +95,16 @@ export function BillingPage() {
     void fetchLivePricing();
   }, [fetchLivePricing]);
 
-  const currentTier = currentSubscription ? getPricingTier(currentSubscription.tier) : null;
-  const currentPeriod: BillingPeriod = currentSubscription?.billing_period ?? 'monthly';
+  // A pending/past-due/cancelled row still carries the tier the user *tried* to buy,
+  // but they're effectively on Free until it's active. Using the raw tier here made
+  // the target plan look like the current one and mislabel "Upgrade" as "Downgrade".
+  const effectiveTier = getEffectiveTier(currentSubscription);
+  const currentTier = getPricingTier(effectiveTier);
+  const currentPeriod: BillingPeriod =
+    currentSubscription?.status === 'active' ? currentSubscription.billing_period : 'monthly';
   // Already paying for something — switching tiers goes through the password-confirmed
   // change-plan flow (prorated upgrade or a scheduled downgrade) rather than a fresh checkout.
-  const hasActivePaidPlan = currentSubscription?.tier !== 'free' && currentSubscription?.status === 'active';
+  const hasActivePaidPlan = effectiveTier !== 'free';
 
   const handleChangePlan = async (tier: SubscriptionTier) => {
     if (!businessId) return;
@@ -174,13 +179,19 @@ export function BillingPage() {
           <div>
             <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">Current plan</h3>
             <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
-              {currentTier?.name ?? 'No plan selected'}
-              {currentTier && currentTier.amount > 0 && (
+              {currentTier.name}
+              {currentTier.amount > 0 && (
                 <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
                   · billed {currentPeriod === 'annually' ? 'annually' : 'monthly'}
                 </span>
               )}
             </p>
+            {currentSubscription?.status === 'pending' && currentSubscription.tier !== effectiveTier && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                Your {getPricingTier(currentSubscription.tier).name} payment is pending — choose{' '}
+                {getPricingTier(currentSubscription.tier).name} below to finish checkout.
+              </p>
+            )}
           </div>
           {currentSubscription?.status && (
             <span
@@ -260,7 +271,7 @@ export function BillingPage() {
               currentSubscription?.tier === tier.id &&
               currentSubscription?.status === 'active' &&
               (tier.amount === 0 || currentPeriod === effectivePeriod);
-            const changeType = classifyPlanChange(currentSubscription?.tier ?? 'free', currentPeriod, tier.id, effectivePeriod);
+            const changeType = classifyPlanChange(effectiveTier, currentPeriod, tier.id, effectivePeriod);
             const actionLabel = changeType === 'upgrade' ? 'Upgrade' : 'Downgrade';
             const includedFeatures = tier.features.filter((f) => f.included);
             return (
@@ -310,8 +321,8 @@ export function BillingPage() {
           onClose={() => setChangeModalTarget(null)}
           businessId={businessId}
           customerEmail={sessionUser?.email ?? null}
-          currentTier={currentSubscription.tier}
-          currentTierName={currentTier?.name ?? currentSubscription.tier}
+          currentTier={effectiveTier}
+          currentTierName={currentTier.name}
           currentPeriod={currentPeriod}
           currentPeriodEnd={currentSubscription.current_period_end ?? null}
           targetTier={changeModalTarget}
