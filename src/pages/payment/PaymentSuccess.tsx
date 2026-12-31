@@ -6,6 +6,7 @@ import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useSubscriptionStore } from '@/stores/data/SubscriptionStore';
 import { getPricingTier } from '@/config/pricingTiers';
 import { formatCurrency } from '@/utils/currency';
+import { trackOnce } from '@/utils/analytics';
 
 const MAX_POLL_ATTEMPTS = 12;
 const POLL_INTERVAL_MS = 5000;
@@ -86,6 +87,17 @@ export function PaymentSuccess() {
       return () => clearTimeout(timer);
     }
   }, [view, navigate]);
+
+  useEffect(() => {
+    if (view !== 'active' || !currentSubscription) return;
+    const ref =
+      currentSubscription.transaction_id ?? currentSubscription.id ?? currentSubscription.business_id ?? 'unknown';
+    trackOnce(`subscription_activated_${ref}`, 'subscription_activated', {
+      tier: currentSubscription.tier,
+      period: currentSubscription.billing_period,
+      status: currentSubscription.status,
+    });
+  }, [view, currentSubscription]);
 
   const activeTier = currentSubscription && currentSubscription.tier !== 'free' ? getPricingTier(currentSubscription.tier) : null;
   const billedAnnually = currentSubscription?.billing_period === 'annually';

@@ -5,6 +5,7 @@ import { LuCheck, LuX } from 'react-icons/lu';
 import { usePricingStore } from '../../stores/data/PricingStore';
 import { PRICING_TIERS, YEARLY_DISCOUNT_PERCENT, withLivePricing } from '../../config/pricingTiers';
 import { EASE, Reveal, fadeUp, stagger } from './motionPrimitives';
+import { trackEvent } from '@/utils/analytics';
 
 type BillingPeriod = 'monthly' | 'yearly';
 
@@ -28,7 +29,7 @@ export function PricingSection() {
         </h2>
         <p className="text-lg text-slate-600 dark:text-slate-400">Start free. Upgrade as you grow.</p>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
-          Every plan includes the Matthew AI — chat with your books, scan receipts &amp; invoices and
+          Every plan includes Matthew AI — chat with your books, scan receipts &amp; invoices and
           dictate prompts. Monthly message, document-scan and voice allowances grow as you upgrade.
         </p>
 
@@ -39,7 +40,10 @@ export function PricingSection() {
               <button
                 key={period}
                 type="button"
-                onClick={() => setBillingPeriod(period)}
+                onClick={() => {
+                  setBillingPeriod(period);
+                  trackEvent('pricing_period_toggled', { period });
+                }}
                 className={`relative inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                   active ? 'text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                 }`}
@@ -67,6 +71,9 @@ export function PricingSection() {
             );
           })}
         </div>
+        <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+          No card required for the Free plan · Prices in ZAR · Change or cancel your plan anytime
+        </p>
       </Reveal>
 
       <motion.div
@@ -188,6 +195,14 @@ export function PricingSection() {
 
             <MotionLink
               to="/register"
+              onClick={() =>
+                trackEvent('cta_clicked', {
+                  location: 'pricing',
+                  label: tier.amount === 0 ? 'Start free' : `Choose ${tier.name}`,
+                  tier: tier.id,
+                  period: billingPeriod,
+                })
+              }
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               className={`relative inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold transition-colors no-underline ${
@@ -196,7 +211,7 @@ export function PricingSection() {
                   : 'bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm shadow-indigo-500/20'
               }`}
             >
-              Get started
+              {tier.amount === 0 ? 'Start free' : `Choose ${tier.name}`}
             </MotionLink>
           </motion.div>
         ))}

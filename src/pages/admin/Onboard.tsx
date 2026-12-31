@@ -12,6 +12,7 @@ import AppInputLabeled from '@/components/forms/AppLabledInput';
 import { CompanyAddressFields } from './companies/CompanyAddressFields';
 import { companySchema } from '@/validation/schemas';
 import { useGooglePlacesAddress } from '@/hooks/useGooglePlacesAddress';
+import { trackEvent, trackOnce } from '@/utils/analytics';
 
 export function Onboard() {
   const navigate = useNavigate();
@@ -47,6 +48,10 @@ export function Onboard() {
   });
 
   const isEditMode = !!currentBusiness;
+
+  useEffect(() => {
+    if (!isEditMode) trackOnce('onboarding_started', 'onboarding_started', { page: 'onboard' });
+  }, [isEditMode]);
 
   // Pre-fill form when editing existing business
   useEffect(() => {
@@ -166,6 +171,9 @@ export function Onboard() {
       }
 
       await fetchUserBusinesses(Number(sessionUser.id));
+      if (!isEditMode) {
+        trackEvent('onboarding_completed', { has_address: Boolean(hasAddressData) });
+      }
       navigate('/app/dashboard', { replace: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to save business';
@@ -176,6 +184,7 @@ export function Onboard() {
   };
 
   const handleSkip = () => {
+    if (!isEditMode) trackEvent('onboarding_skipped', {});
     toast.success('You can add your company later in Settings');
     navigate(isLoggedIn ? '/app/dashboard' : '/login', { replace: true });
   };

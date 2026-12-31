@@ -17,6 +17,7 @@ import {
 import { ConfirmPlanChangeModal } from '@/components/modals/ConfirmPlanChangeModal';
 import type { ChangePlanResult } from '@/services/subscriptionService';
 import type { BillingPeriod, SubscriptionTier } from '@/types/subscription';
+import { trackEvent } from '@/utils/analytics';
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'Active',
@@ -130,6 +131,11 @@ export function BillingPage() {
         toast.error(reason || 'Failed to start checkout. Please try again.');
         return;
       }
+      trackEvent('checkout_started', {
+        source: 'billing',
+        tier,
+        period: billingPeriod,
+      });
       window.location.href = paymentUrl;
     } finally {
       setPendingTier(null);

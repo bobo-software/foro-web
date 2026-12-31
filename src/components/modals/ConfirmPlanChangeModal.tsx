@@ -5,6 +5,7 @@ import { useSubscriptionStore } from '@/stores/data/SubscriptionStore';
 import { classifyPlanChange, getPricingTier } from '@/config/pricingTiers';
 import type { ChangePlanResult } from '@/services/subscriptionService';
 import type { BillingPeriod, SubscriptionTier } from '@/types/subscription';
+import { trackEvent } from '@/utils/analytics';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
@@ -85,6 +86,11 @@ export function ConfirmPlanChangeModal({
             targetPeriod,
           );
           if (paymentUrl) {
+            trackEvent('checkout_started', {
+              source: 'billing_change_plan_fallback',
+              tier: targetTier,
+              period: targetPeriod,
+            });
             window.location.href = paymentUrl;
             return;
           }

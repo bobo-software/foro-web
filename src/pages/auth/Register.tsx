@@ -5,6 +5,7 @@ import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { isGoogleSocialSignInEnabled } from '@/config/socialAuth';
 import { authService } from '../../services/authService';
 import useAuthStore from '../../stores/data/AuthStore';
+import { trackEvent, trackOnce } from '@/utils/analytics';
 
 export const PENDING_REGISTRATION_KEY = 'foro_pending_registration';
 
@@ -51,6 +52,10 @@ export function Register() {
     };
   }, [clearError]);
 
+  useEffect(() => {
+    trackOnce('signup_started', 'signup_started', { page: 'register' });
+  }, []);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLocalError('');
@@ -74,6 +79,7 @@ export function Register() {
         email: pending.email,
       });
       window.sessionStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify(pending));
+      trackEvent('signup_otp_requested', { method: 'email' });
       toast.success('Verification code sent');
       navigate('/verify-otp', { state: pending });
     } catch (err: unknown) {
@@ -90,6 +96,7 @@ export function Register() {
 
     try {
       await authService.loginWithGoogle(idToken);
+      trackEvent('signup_completed', { method: 'google' });
       toast.success('Signed in with Google');
       navigate(from ?? '/onboard', { replace: true });
     } catch (err: unknown) {

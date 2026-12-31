@@ -7,6 +7,9 @@ import './index.css';
 import App from './App';
 import { AppThemeProvider } from './components/providers/AppThemeProvider';
 import { SkipLink } from './components/SkipLink';
+import { initAnalytics } from './utils/analytics';
+
+initAnalytics();
 
 const owleeDsn = String(import.meta.env.VITE_OWLEE_DSN || '').trim();
 if (owleeDsn) {

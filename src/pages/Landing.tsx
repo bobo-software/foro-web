@@ -10,8 +10,17 @@ import { FeaturesSection } from './landing/FeaturesSection';
 import { WorkflowSection } from './landing/WorkflowSection';
 import { PricingSection } from './landing/PricingSection';
 import { FaqSection } from './landing/FaqSection';
+import { WhyForoSection } from './landing/WhyForoSection';
 import { EASE, Reveal, RotatingWord } from './landing/motionPrimitives';
 import { SiteFooter } from '@/components/elements/SiteFooter';
+import { trackEvent } from '@/utils/analytics';
+
+const TRUST_POINTS = [
+  'Built for South African businesses',
+  'ZAR & SA VAT ready',
+  'Secure card payments via Paystack',
+  'Free plan — no card required',
+];
 
 const MotionLink = motion.create(Link);
 
@@ -114,6 +123,7 @@ export function Landing() {
               </Link>
               <MotionLink
                 to="/register"
+                onClick={() => trackEvent('cta_clicked', { location: 'nav', label: 'Get started' })}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 className="group inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition-[filter,box-shadow] hover:brightness-105 hover:shadow-lg hover:shadow-indigo-500/30 no-underline sm:px-5"
@@ -136,7 +146,7 @@ export function Landing() {
                 className="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/80 dark:bg-indigo-950/40 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
               >
                 <LuSparkles size={14} />
-                New: Matthew AI — chat, scan receipts &amp; draft invoices
+                Built for South African small businesses · Free to start
               </motion.div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 dark:text-white tracking-tight leading-[1.1]">
@@ -174,9 +184,10 @@ export function Landing() {
                 transition={{ duration: 0.7, delay: 0.7, ease: EASE }}
                 className="text-lg sm:text-xl text-slate-600 dark:text-slate-400 max-w-xl mx-auto lg:mx-0 leading-relaxed"
               >
-                Create quotes, turn them into invoices, record payments, and run company statements — all in one place.
-                Now with an Matthew AI that drafts invoices from plain English, scans receipts and answers questions about your books.
-                Built for South African businesses.
+                Create quotes, turn them into invoices, record payments, and send client statements —
+                all in one place. Matthew AI drafts invoices from plain English, scans receipts and
+                answers questions about your books. ZAR pricing, SA VAT and secure card payments via
+                Paystack.
               </motion.p>
 
               <motion.div
@@ -187,6 +198,7 @@ export function Landing() {
               >
                 <MotionLink
                   to="/register"
+                  onClick={() => trackEvent('cta_clicked', { location: 'hero', label: 'Start for free' })}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
                   className="group inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-500 transition-colors shadow-md shadow-indigo-500/25 no-underline"
@@ -196,6 +208,7 @@ export function Landing() {
                 </MotionLink>
                 <motion.a
                   href="#pricing"
+                  onClick={() => trackEvent('cta_clicked', { location: 'hero', label: 'See pricing' })}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
                   className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/50 backdrop-blur px-6 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800 transition-colors no-underline"
@@ -203,6 +216,36 @@ export function Landing() {
                   See pricing
                 </motion.a>
               </motion.div>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: 1 }}
+                className="text-xs font-medium text-slate-500 dark:text-slate-400"
+              >
+                Free plan forever · No card required · Set up in minutes
+              </motion.p>
+              <motion.ul
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: 1.1 }}
+                className="flex flex-wrap justify-center lg:justify-start gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400"
+                aria-label="Why choose Foro"
+              >
+                {TRUST_POINTS.map((point) => (
+                  <li key={point} className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+                      <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3" aria-hidden>
+                        <path
+                          fillRule="evenodd"
+                          d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.5-3.5a1 1 0 111.42-1.42l2.79 2.79 6.79-6.79a1 1 0 011.42 0z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </span>
+                    {point}
+                  </li>
+                ))}
+              </motion.ul>
             </div>
 
             <div className="px-8 pb-10 sm:px-12 lg:px-0">
@@ -212,6 +255,7 @@ export function Landing() {
 
           <AiAssistantSection />
           <FeaturesSection />
+          <WhyForoSection />
           <WorkflowSection />
           <PricingSection />
           <FaqSection />
@@ -228,10 +272,12 @@ export function Landing() {
                 Ready to get paid faster?
               </h2>
               <p className="relative text-lg text-indigo-100 max-w-xl mx-auto mb-8">
-                Set up your business in minutes. Start free and upgrade as you grow.
+                Set up your business in minutes. Start free and upgrade as you grow — no card required
+                to get started.
               </p>
               <MotionLink
                 to="/register"
+                onClick={() => trackEvent('cta_clicked', { location: 'closing_cta', label: 'Create your account' })}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.97 }}
                 className="group relative inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 text-base font-semibold text-indigo-600 shadow-lg hover:bg-indigo-50 transition-colors no-underline"

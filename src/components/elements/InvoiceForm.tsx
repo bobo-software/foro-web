@@ -22,6 +22,7 @@ import AppInputLabeled from '../forms/AppLabledInput';
 import { formatCurrency } from '../../utils/currency';
 import LineItemsEditor, { type LineRow, lineTotal } from '../documents/LineItemsEditor';
 import { computeBaselineQuantities, computeStockAvailability, hasInsufficientStock, formatInsufficientStockMessage } from '../../utils/stockAvailability';
+import { trackEvent } from '../../utils/analytics';
 
 interface InvoiceFormProps {
   invoiceId?: number;
@@ -662,6 +663,22 @@ export function InvoiceForm({
         onSuccess?.(invoiceId, mode);
       } else {
         const newId = await useInvoiceStore.getState().createInvoiceWithLines(payload, items);
+        const documentKind = payload.document_kind ?? 'invoice';
+        trackEvent('invoice_created', {
+          document_kind: documentKind,
+          status: payload.status ?? 'draft',
+          mode,
+        });
+        if (documentKind === 'invoice') {
+          try {
+            if (!window.localStorage.getItem('foro_first_invoice_created')) {
+              window.localStorage.setItem('foro_first_invoice_created', '1');
+              trackEvent('first_invoice_created', { mode });
+            }
+          } catch {
+            // localStorage can be unavailable in private mode — analytics is best-effort.
+          }
+        }
         onSuccess?.(newId, mode);
       }
     } catch (err: unknown) {

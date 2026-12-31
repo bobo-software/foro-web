@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { authService } from '../../services/authService';
 import { PENDING_REGISTRATION_KEY } from './Register';
 import useAuthStore from '../../stores/data/AuthStore';
+import { trackEvent } from '@/utils/analytics';
 
 interface PendingRegistration {
   name: string;
@@ -72,6 +73,10 @@ export function VerifyOtp() {
     try {
       const verifiedUser = await authService.verifyRegistrationOtp(email, otp.trim());
       window.sessionStorage.removeItem(PENDING_REGISTRATION_KEY);
+      trackEvent('signup_completed', {
+        method: 'email',
+        needs_password: Boolean(verifiedUser.requiresPasswordSetup),
+      });
       toast.success('Email verified');
       if (verifiedUser.requiresPasswordSetup) {
         navigate('/setup-password', { replace: true, state: { from: pending.from } });
