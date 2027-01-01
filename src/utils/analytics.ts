@@ -10,6 +10,8 @@
  * event names, tier/plan/page identifiers, counts and UTM/referrer attribution.
  */
 
+import { trackAdEvent } from './ads';
+
 export type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;
 
 declare global {
@@ -131,6 +133,7 @@ export function trackEvent(name: string, props: AnalyticsProps = {}): void {
       ...compactProps(getAttribution()),
       ...compactProps(props),
     };
+    trackAdEvent(name, data);
     if (typeof window.owleeEvent === 'function') {
       flushQueue();
       window.owleeEvent(name, data);

@@ -96,6 +96,8 @@ export function PaymentSuccess() {
       tier: currentSubscription.tier,
       period: currentSubscription.billing_period,
       status: currentSubscription.status,
+      value: currentSubscription.amount ?? undefined,
+      currency: currentSubscription.currency ?? 'ZAR',
     });
   }, [view, currentSubscription]);
 

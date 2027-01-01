@@ -8,8 +8,10 @@ import App from './App';
 import { AppThemeProvider } from './components/providers/AppThemeProvider';
 import { SkipLink } from './components/SkipLink';
 import { initAnalytics } from './utils/analytics';
+import { initAds } from './utils/ads';
 
 initAnalytics();
+initAds();
 
 const owleeDsn = String(import.meta.env.VITE_OWLEE_DSN || '').trim();
 if (owleeDsn) {

@@ -75,6 +75,10 @@ export function PrivacyPolicy() {
           <li>To process subscriptions, billing and payment confirmations through our payment provider.</li>
           <li>To provide support, respond to enquiries and send service or security notices.</li>
           <li>To monitor, secure, troubleshoot and improve the reliability and performance of Foro.</li>
+          <li>
+            To measure and improve our marketing campaigns where we run them (for example Google Ads and Meta
+            advertising), and to understand how visitors find and use Foro.
+          </li>
           <li>To comply with legal, tax, accounting and regulatory obligations and enforce our Terms of Service.</li>
         </LegalList>
         <p>
@@ -91,6 +95,11 @@ export function PrivacyPolicy() {
             database, file storage, email delivery, error monitoring and analytics providers.
           </li>
           <li>With Paystack and other payment providers to process subscriptions or payments.</li>
+          <li>
+            With analytics and advertising measurement providers (such as Google and Meta) when we run advertising
+            campaigns, to measure conversions and improve our ads. These providers may set cookies or similar
+            identifiers in your browser.
+          </li>
           <li>With Google Maps/address services when you use address autocomplete or lookup features.</li>
           <li>
             <strong className="font-medium text-slate-800 dark:text-slate-200">Matthew AI:</strong> when
@@ -163,8 +172,11 @@ export function PrivacyPolicy() {
       <LegalSection title="7. Cookies and local storage">
         <p>
           Foro uses browser storage needed to keep you signed in, remember preferences such as dark mode and secure
-          sessions. We may also use limited analytics and error monitoring to understand reliability and improve the
-          service. We do not use advertising cookies to track you across unrelated sites.
+          sessions. We also use privacy-friendly analytics and error monitoring to understand reliability and improve
+          the service. When we run advertising campaigns, our advertising and measurement partners (such as Google
+          Ads and Meta) may set cookies or similar identifiers in your browser to measure conversions and show more
+          relevant ads. You can block or delete cookies in your browser settings; blocking them won’t stop you from
+          using Foro.
         </p>
       </LegalSection>
 

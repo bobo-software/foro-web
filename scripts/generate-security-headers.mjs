@@ -32,6 +32,11 @@ const scriptSrc = [
   'https://accounts.google.com',
   'https://maps.googleapis.com',
   'https://maps.gstatic.com',
+  // Optional ad measurement (Google Ads/tag + Meta Pixel)
+  'https://www.googletagmanager.com',
+  'https://www.googleadservices.com',
+  'https://googleads.g.doubleclick.net',
+  'https://connect.facebook.net',
 ].join(' ');
 
 const csp = [
@@ -44,8 +49,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://api.foro.co.za wss://api.foro.co.za https://forouatapi.bobosoftware.co.za wss://forouatapi.bobosoftware.co.za https://*.bobosoftware.co.za wss://*.bobosoftware.co.za https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com",
-  "frame-src 'self' https://accounts.google.com https://*.paystack.co",
+  "connect-src 'self' https://api.foro.co.za wss://api.foro.co.za https://forouatapi.bobosoftware.co.za wss://forouatapi.bobosoftware.co.za https://*.bobosoftware.co.za wss://*.bobosoftware.co.za https://accounts.google.com https://maps.googleapis.com https://maps.gstatic.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://connect.facebook.net https://www.facebook.com",
+  "frame-src 'self' https://accounts.google.com https://*.paystack.co https://td.doubleclick.net https://www.googletagmanager.com https://www.facebook.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   'upgrade-insecure-requests',
