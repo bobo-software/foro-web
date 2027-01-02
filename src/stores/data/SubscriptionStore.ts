@@ -6,9 +6,33 @@ import type { BillingPeriod, BusinessSubscription, SubscriptionTier } from '../.
  * A subscription only counts as its paid tier while `status === 'active'`.
  * Anything else (no row yet, pending checkout, a lapsed/past-due payment)
  * falls back to Free-tier limits — there is no "blocked" state, only "free".
+ * An expired promo trial immediately falls back to its fallback tier (bronze)
+ * even before the cron stamps the row.
  */
 export function getEffectiveTier(subscription: BusinessSubscription | null): SubscriptionTier {
-  return subscription?.status === 'active' ? subscription.tier : 'free';
+  if (!subscription || subscription.status !== 'active') return 'free';
+  if (subscription.trial_ends_at) {
+    const raw = subscription.trial_ends_at.trim();
+    const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+    const endsMs = Date.parse(/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`);
+    if (!Number.isFinite(endsMs) || endsMs <= Date.now()) {
+      return subscription.trial_fallback_tier ?? 'bronze';
+    }
+  }
+  return subscription.tier;
+}
+
+export function isSubscriptionOnActiveTrial(
+  subscription: BusinessSubscription | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!subscription || subscription.status !== 'active' || !subscription.trial_ends_at) {
+    return false;
+  }
+  const raw = subscription.trial_ends_at.trim();
+  const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+  const endsMs = Date.parse(/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isFinite(endsMs) && endsMs > nowMs;
 }
 
 interface SubscriptionState {
@@ -21,6 +45,7 @@ interface SubscriptionState {
   /** Loads the business's subscription, auto-creating an active Free row if none exists yet. */
   ensureSubscription: (businessId: number) => Promise<void>;
   selectFreeTier: (businessId: number) => Promise<void>;
+  redeemPromoCode: (businessId: number, promoCode: string) => Promise<BusinessSubscription>;
   startPaidCheckout: (
     businessId: number,
     tier: SubscriptionTier,
@@ -79,6 +104,19 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to select the free plan';
       set({ error: message, loading: false });
+    }
+  },
+
+  redeemPromoCode: async (businessId: number, promoCode: string) => {
+    set({ loading: true, error: null });
+    try {
+      const currentSubscription = await SubscriptionService.redeemPromoCode(businessId, promoCode);
+      set({ currentSubscription, loading: false });
+      return currentSubscription;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to redeem promo code';
+      set({ error: message, loading: false });
+      throw err;
     }
   },
 

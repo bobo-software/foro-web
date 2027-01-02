@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
+import {
+  RECEIVED_DOCUMENT_KINDS,
+  receivedKindForSegment,
+  type ReceivedDocumentKindMeta,
+} from '@/config/receivedDocumentKinds';
 import ReceivedDocumentsService from '@/services/receivedDocumentsService';
 import { formatCurrency } from '@/utils/currency';
 import type { Company } from '@/types/company';
@@ -10,12 +15,12 @@ export type ReceivedKind = 'invoices' | 'quotations' | 'signing-documents';
 
 interface ReceivedRow {
   id: number;
-  number: string;
+  number?: string;
   title?: string;
   issueDate: string;
-  dueOrValid?: string;
+  dueOrValid?: string | null;
   status: string;
-  total: number;
+  total?: string;
   currency?: string;
 }
 
@@ -28,13 +33,15 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
   const [rows, setRows] = useState<ReceivedRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const meta =
+    RECEIVED_DOCUMENT_KINDS[receivedKindForSegment(kind) ?? 'invoice'];
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
     const load =
-      kind === 'invoices'
+      meta.kind === 'invoice'
         ? ReceivedDocumentsService.listInvoices(company.id!).then((list) =>
             list.map((inv) => ({
               id: inv.id!,
@@ -46,7 +53,7 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
               currency: inv.currency,
             })),
           )
-        : kind === 'quotations'
+        : meta.kind === 'quotation'
           ? ReceivedDocumentsService.listQuotations(company.id!).then((list) =>
               list.map((q) => ({
                 id: q.id!,
@@ -61,11 +68,9 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
           : ReceivedDocumentsService.listSigningDocuments(company.id!).then((list) =>
               list.map((doc) => ({
                 id: doc.id,
-                number: '',
                 title: doc.title,
                 issueDate: (doc.recipientSignedAt ?? doc.createdAt ?? '').slice(0, 10),
                 status: doc.status,
-                total: 0,
               })),
             );
     load
@@ -81,15 +86,15 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
     return () => {
       cancelled = true;
     };
-  }, [company.id, kind]);
+  }, [company.id, meta.kind]);
 
-  const columns = useMemo<AppDataTableColumn<ReceivedRow>[]>(
-    () => [
+  const columns = useMemo<AppDataTableColumn<ReceivedRow>[]>(() => {
+    const base: AppDataTableColumn<ReceivedRow>[] = [
       {
         id: 'number',
-        header: kind === 'invoices' ? 'Invoice' : kind === 'quotations' ? 'Quotation' : 'Document',
+        header: meta.numberHeader,
         cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) => row.title ?? row.number ?? '—',
+        render: (row) => (meta.hasNumber ? row.number ?? '—' : row.title ?? '—'),
       },
       {
         id: 'issue_date',
@@ -97,45 +102,45 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
         cellClassName: 'text-slate-600 dark:text-slate-300',
         render: (row) => (row.issueDate ? formatDate(row.issueDate) : '—'),
       },
-      {
-        id: 'due',
-        header: kind === 'invoices' ? 'Due' : 'Valid until',
-        cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => (row.dueOrValid ? formatDate(row.dueOrValid) : '—'),
-      },
+      ...(meta.hasDueDate
+        ? [
+            {
+              id: 'due',
+              header: meta.dueHeader,
+              cellClassName: 'text-slate-600 dark:text-slate-300',
+              render: (row: ReceivedRow) => (row.dueOrValid ? formatDate(row.dueOrValid) : '—'),
+            },
+          ]
+        : []),
       {
         id: 'status',
         header: 'Status',
         render: (row) => row.status.charAt(0).toUpperCase() + row.status.slice(1),
       },
-      {
-        id: 'total',
-        header: 'Total',
-        align: 'right',
-        cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) => (kind === 'signing-documents' ? '—' : formatCurrency(Number(row.total), row.currency)),
-      },
-    ],
-    [kind],
-  );
-
-  const noun =
-    kind === 'invoices' ? 'invoices' : kind === 'quotations' ? 'quotations' : 'signed documents';
-  const description =
-    kind === 'invoices'
-      ? 'Invoices and credit notes'
-      : kind === 'quotations'
-        ? 'Quotations'
-        : 'Documents you signed';
+      ...(meta.hasAmount
+        ? [
+            {
+              id: 'total',
+              header: 'Total',
+              align: 'right' as const,
+              cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
+              render: (row: ReceivedRow) =>
+                formatCurrency(Number(row.total), row.currency),
+            },
+          ]
+        : []),
+    ];
+    return base;
+  }, [meta]);
 
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 shadow-sm">
       <div className="mb-5">
         <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-          Received {noun} ({rows.length})
+          Received {meta.nounPlural} ({rows.length})
         </h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          {description} {company.name} has sent you on Foro. Read-only.
+          {meta.collectionDescription} {company.name} has sent you on Foro. Read-only.
         </p>
       </div>
       <AppDataTable<ReceivedRow>
@@ -143,10 +148,12 @@ export function CompanyReceivedTab({ company, kind }: { company: Company; kind: 
         columns={columns}
         data={rows}
         getRowKey={(row) => row.id}
-        onRowClick={(row) => navigate(`/app/companies/${company.id}/received/${kind}/${row.id}`)}
+        onRowClick={(row) =>
+          navigate(`/app/companies/${company.id}/received/${meta.segment}/${row.id}`)
+        }
         loading={loading}
         error={error}
-        emptyMessage={`${company.name} hasn't sent you any ${noun} yet.`}
+        emptyMessage={`${company.name} hasn't sent you any ${meta.nounPlural} yet.`}
       />
     </div>
   );

@@ -13,13 +13,19 @@ interface InvoiceState {
   invoices: Invoice[];
   loading: boolean;
   error: string | null;
-  fetchInvoices: (params?: { status?: string; projectId?: number }) => Promise<void>;
+  fetchInvoices: (params?: {
+    status?: string;
+    projectId?: number;
+    documentKind?: 'invoice' | 'credit_note' | 'proforma';
+  }) => Promise<void>;
   removeInvoice: (id: number) => Promise<void>;
   restoreInvoice: (id: number) => Promise<Invoice>;
   addInvoice: (invoice: Invoice) => void;
   fetchInvoiceWithItems: (id: number) => Promise<{ invoice: Invoice | null; items: InvoiceItem[] }>;
   peekNextInvoiceNumber: () => Promise<string>;
   peekNextCreditNoteNumber: () => Promise<string>;
+  peekNextProformaNumber: () => Promise<string>;
+  convertProformaToInvoice: (proformaId: number) => Promise<{ invoice: Invoice; proforma: Invoice; alreadyConverted: boolean }>;
   peekNextOrderNumber: (
     companyId: number,
     companyName: string,
@@ -56,12 +62,17 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
   loading: false,
   error: null,
 
-  fetchInvoices: async (params?: { status?: string; projectId?: number }) => {
+  fetchInvoices: async (params?: {
+    status?: string;
+    projectId?: number;
+    documentKind?: 'invoice' | 'credit_note' | 'proforma';
+  }) => {
     const businessId = useBusinessStore.getState().currentBusiness?.id;
     const where: Record<string, unknown> = {};
     if (businessId != null) where.business_id = businessId;
     if (params?.status && params.status !== 'all') where.status = params.status;
     if (params?.projectId != null) where.project_id = params.projectId;
+    if (params?.documentKind) where.document_kind = params.documentKind;
     const finalWhere = Object.keys(where).length > 0 ? where : undefined;
     set({ loading: true, error: null });
     try {
@@ -119,6 +130,32 @@ export const useInvoiceStore = create<InvoiceState>((set, get) => ({
     if (businessId != null) where.business_id = businessId;
     const rows = await InvoiceService.findAll({ where, includeTrashed: true });
     return computeNextDocumentNumber(rows.map((r) => r.invoice_number ?? ''), 'CN-');
+  },
+
+  peekNextProformaNumber: async () => {
+    const businessId = useBusinessStore.getState().currentBusiness?.id;
+    if (businessId == null) return 'PF-0001';
+    return InvoiceService.peekNextNumber(businessId, 'proforma');
+  },
+
+  convertProformaToInvoice: async (proformaId) => {
+    const result = await InvoiceService.convertToInvoice(proformaId);
+    set((state) => {
+      const hasConverted = state.invoices.some((row) => row.id === result.invoice.id);
+      return {
+        invoices: [
+          ...(hasConverted ? [] : [result.invoice]),
+          ...state.invoices.map((row) =>
+            row.id === proformaId ? { ...row, ...result.proforma } : row,
+          ),
+        ],
+      };
+    });
+    return {
+      invoice: result.invoice,
+      proforma: result.proforma,
+      alreadyConverted: result.alreadyConverted,
+    };
   },
 
   peekNextOrderNumber: async (companyId, companyName, issueDate, isCreditNote) => {

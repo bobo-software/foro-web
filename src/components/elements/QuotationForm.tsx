@@ -363,12 +363,23 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
   const saveQuotation = async (mode: 'full' | 'draft') => {
     setError(null);
     const isDraft = mode === 'draft';
-    if (!formData.quotation_number || !formData.customer_name) {
+    if ((quotationId && !formData.quotation_number) || !formData.customer_name) {
       setError(
         isDraft
           ? 'Company is required to save a draft'
-          : 'Quotation number and company are required'
+          : quotationId
+            ? 'Quotation number and company are required'
+            : 'Company is required'
       );
+      return;
+    }
+    const invalidLineIndex = lineRows.findIndex(
+      (r) => r.description && r.quantity > 0 && !Number.isInteger(r.quantity)
+    );
+    if (invalidLineIndex >= 0) {
+      const message = `Line ${invalidLineIndex + 1} quantity must be a whole number. Change ${lineRows[invalidLineIndex].quantity} to a whole number (for example 1 or 2) and save again.`;
+      setError(message);
+      toast.error(message);
       return;
     }
     const submittableRows = lineRows.filter((r) => r.description && r.quantity > 0);
@@ -395,6 +406,8 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
     const businessId = useBusinessStore.getState().currentBusiness?.id;
     const payload: CreateQuotationDto = {
       ...formData,
+      // New quotations ignore any client preview — the server allocates the number (FORO-14).
+      quotation_number: quotationId ? formData.quotation_number : '',
       status: isDraft ? 'draft' : formData.status,
       discount_percent: globalDiscountPercent || 0,
       ...(businessId != null && { business_id: businessId }),
@@ -409,7 +422,9 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
       });
       onSuccess?.(savedId ?? quotationId, mode);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save quotation');
+      const message = err instanceof Error ? err.message : 'Failed to save quotation';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -469,6 +484,7 @@ export function QuotationForm({ quotationId, initialCompanyId, initialProjectId,
             Document
           </AppText>
           <QuotationHeaderFields
+            numberReadOnly={!quotationId}
             formData={formData}
             onChange={handleChange}
             inputClass={inputClass}

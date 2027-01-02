@@ -9,18 +9,35 @@ import { PRIMARY_BUTTON } from './companyInviteShared';
 interface Props {
   email: string;
   defaultContactName?: string;
+  /** Details the sender already holds for a signing invite (FORO-10). */
+  suggested?: {
+    contact_name?: string;
+    name?: string;
+    phone?: string;
+    vat_number?: string;
+    registration_number?: string;
+  } | null;
   submitting: boolean;
   submitLabel: string;
   onSubmit: (details: InviteCompanyDetails) => void;
 }
 
 /** The recipient's own company details — name, contact, registration numbers and address. */
-export function InviteCompanyDetailsForm({ email, defaultContactName = '', submitting, submitLabel, onSubmit }: Props) {
-  const [contactName, setContactName] = useState(defaultContactName);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [vatNumber, setVatNumber] = useState('');
-  const [registrationNumber, setRegistrationNumber] = useState('');
+export function InviteCompanyDetailsForm({
+  email,
+  defaultContactName = '',
+  suggested,
+  submitting,
+  submitLabel,
+  onSubmit,
+}: Props) {
+  const [contactName, setContactName] = useState(suggested?.contact_name ?? defaultContactName);
+  const [name, setName] = useState(suggested?.name ?? '');
+  const [phone, setPhone] = useState(suggested?.phone ?? '');
+  const [vatNumber, setVatNumber] = useState(suggested?.vat_number ?? '');
+  const [registrationNumber, setRegistrationNumber] = useState(
+    suggested?.registration_number ?? '',
+  );
   const [errors, setErrors] = useState<{ contactName?: string; name?: string }>({});
   const [addressLookup, setAddressLookup] = useState('');
   const [addressForm, setAddressForm] = useState<Partial<CreateAddressDto>>({ country: 'South Africa' });

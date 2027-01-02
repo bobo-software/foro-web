@@ -1,10 +1,90 @@
 import { Link, useLocation } from 'react-router-dom';
-import useAuthStore from '../../stores/data/AuthStore';
 import { useBusinessStore } from '../../stores/data/BusinessStore';
 import AppProfileComponent from './AppProfileComponent';
 import { ConnectionDot } from './ConnectionStatus';
 
-function useBreadcrumbs() {
+interface Crumb {
+  label: string;
+  path: string;
+}
+
+const STATIC_SEGMENT_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
+  'request-logs': 'Request logs',
+  'known-companies': 'Known companies',
+  'assistant-metrics': 'Matthew AI metrics',
+  tasks: 'My tasks',
+  invoices: 'Invoices',
+  companies: 'Companies',
+  items: 'Stock',
+  documents: 'Documents',
+  'credit-notes': 'Credit notes',
+  received: 'Received',
+  quotations: 'Quotations',
+  payments: 'Payments',
+  purchasing: 'Payments',
+  finance: 'Finance',
+  expenses: 'Expenses',
+  accounts: 'Accounts',
+  summary: 'Summary',
+  statements: 'Statements',
+  settings: 'Settings',
+  business: 'Business',
+  profile: 'Profile',
+  preferences: 'Preferences',
+  create: 'New',
+  edit: 'Edit',
+  reports: 'Reports',
+  accounting: 'Accounting',
+  budgeting: 'Budgeting',
+  budgets: 'Budgets',
+  categories: 'Categories',
+  vat: 'VAT report',
+  aged: 'Aged balances',
+  inventory: 'Inventory',
+  dunning: 'Payment reminders',
+  payroll: 'Payroll',
+  tax: 'Tax',
+  assistant: 'Matthew AI',
+  billing: 'Billing',
+  recurring: 'Recurring invoices',
+  signing: 'Signing',
+  'purchase-orders': 'Purchase orders',
+  'record-expense': 'Record expense',
+};
+
+const NUMERIC_PARENT_SINGULAR: Record<string, string> = {
+  Invoices: 'Invoice',
+  Quotations: 'Quotation',
+  Companies: 'Company',
+  Clients: 'Client',
+  Suppliers: 'Supplier',
+  'Purchase orders': 'Purchase order',
+  Stock: 'Item',
+  Documents: 'Document',
+  Projects: 'Project',
+  'Recurring invoices': 'Recurring invoice',
+  Expenses: 'Expense',
+  Payments: 'Payment',
+  Statements: 'Statement',
+};
+
+const ACCOUNTING_TAB_LABELS: Record<string, string> = {
+  reports: 'Reports',
+  journal: 'Journal',
+  bank: 'Bank reconciliation',
+  accounts: 'Chart of accounts',
+  opening: 'Opening balances',
+  periods: 'Periods',
+};
+
+function titleCaseSegment(segment: string): string {
+  return segment
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function useBreadcrumbs(): Crumb[] {
   const location = useLocation();
   const path = location.pathname;
 
@@ -13,79 +93,74 @@ function useBreadcrumbs() {
   }
 
   const segments = path.replace(/^\/app\/?/, '').split('/').filter(Boolean);
-  const crumbs: { label: string; path: string }[] = [{ label: 'Dashboard', path: '/app/dashboard' }];
+  const crumbs: Crumb[] = [{ label: 'Dashboard', path: '/app/dashboard' }];
 
   let acc = '/app';
   for (let i = 0; i < segments.length; i++) {
     acc += `/${segments[i]}`;
     const segment = segments[i];
-    const label =
-      segment === 'dashboard' ? 'Dashboard' :
-      segment === 'request-logs' ? 'Request logs' :
-      segment === 'known-companies' ? 'Known companies' :
-      segment === 'tasks' ? 'My tasks' :
-      segment === 'projects'
-        ? i === 0
-          ? 'Projects overview'
-          : 'Projects'
-        :
-      segment === 'invoices' ? 'Invoices' :
-      segment === 'companies' ? 'Companies' :
-      segment === 'items' ? 'Stock' :
-      segment === 'documents' ? 'Documents' :
-      segment === 'credit-notes' ? 'Credit Notes' :
-      segment === 'received' ? 'Received' :
-      segment === 'quotations' ? 'Quotations' :
-      segment === 'payments' ? 'Payments' :
-      segment === 'purchasing' ? 'Payments' :
-      segment === 'summary' ? 'Summary' :
-      segment === 'statements' ? 'Statements' :
-      segment === 'settings' ? 'Settings' :
-      segment === 'business' ? 'Business' :
-      segment === 'profile' ? 'Profile' :
-      segment === 'preferences' ? 'Preferences' :
-      segment === 'create' ? 'New' :
-      segment === 'edit' ? 'Edit' :
-      /^\d+$/.test(segment) ? `#${segment}` :
-      segment;
+    const previousLabel = crumbs[crumbs.length - 1]?.label ?? '';
+
+    let label: string;
+    if (segment === 'projects') {
+      label = i === 0 ? 'Projects overview' : 'Projects';
+    } else if (/^\d+$/.test(segment)) {
+      const singular =
+        NUMERIC_PARENT_SINGULAR[previousLabel] ?? previousLabel.replace(/s$/, '');
+      label = `${singular} #${segment}`;
+    } else {
+      label = STATIC_SEGMENT_LABELS[segment] ?? titleCaseSegment(segment);
+    }
     crumbs.push({ label, path: acc });
   }
 
   return crumbs;
 }
 
+function usePageTitle(crumbs: Crumb[]): string {
+  const location = useLocation();
+  if (location.pathname === '/app/accounting' || location.pathname === '/app/accounting/') {
+    const tab = new URLSearchParams(location.search).get('tab');
+    if (tab && ACCOUNTING_TAB_LABELS[tab]) return ACCOUNTING_TAB_LABELS[tab];
+  }
+  return crumbs[crumbs.length - 1]?.label ?? 'Dashboard';
+}
+
 const AppNavbar = () => {
-  const sessionUser = useAuthStore((s) => s.sessionUser);
   const breadcrumbs = useBreadcrumbs();
+  const pageTitle = usePageTitle(breadcrumbs);
   const businesses = useBusinessStore((s) => s.businesses);
   const currentBusiness = useBusinessStore((s) => s.currentBusiness);
   const setCurrentBusinessById = useBusinessStore((s) => s.setCurrentBusinessById);
 
-  const companyName = currentBusiness?.name || sessionUser?.name || 'My Company';
+  const lastCrumb = breadcrumbs[breadcrumbs.length - 1];
+  const ancestorCrumbs =
+    lastCrumb && lastCrumb.label !== pageTitle ? breadcrumbs : breadcrumbs.slice(0, -1);
 
   return (
     <header className="shrink-0 flex items-center justify-between gap-4 px-6 py-3 print:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
       <div className="flex flex-col gap-0.5 min-w-0">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-          {companyName}
+        <span className="truncate text-base font-semibold leading-tight text-slate-800 dark:text-slate-100">
+          {pageTitle}
         </span>
-        <nav className="flex items-center flex-wrap gap-1 text-sm" aria-label="Breadcrumb">
-          {breadcrumbs.map((crumb, i) => (
-            <span key={crumb.path} className="inline-flex items-center gap-1">
-              {i > 0 && <span className="text-slate-300 dark:text-slate-600 select-none">/</span>}
-              {i === breadcrumbs.length - 1 ? (
-                <span className="font-semibold text-slate-800 dark:text-slate-100">{crumb.label}</span>
-              ) : (
+        {ancestorCrumbs.length > 0 && (
+          <nav
+            className="flex items-center flex-wrap gap-1 text-[11px] text-slate-400 dark:text-slate-500"
+            aria-label="Breadcrumb"
+          >
+            {ancestorCrumbs.map((crumb, i) => (
+              <span key={crumb.path} className="inline-flex items-center gap-1">
+                {i > 0 && <span className="select-none">/</span>}
                 <Link
                   to={crumb.path}
-                  className="text-indigo-600 dark:text-indigo-400 no-underline hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline transition-colors"
+                  className="text-slate-500 dark:text-slate-400 no-underline hover:text-indigo-600 dark:hover:text-indigo-300 hover:underline transition-colors"
                 >
                   {crumb.label}
                 </Link>
-              )}
-            </span>
-          ))}
-        </nav>
+              </span>
+            ))}
+          </nav>
+        )}
       </div>
       <div className="flex items-center gap-4">
         {businesses.length > 1 && (
@@ -123,6 +198,6 @@ const AppNavbar = () => {
       </div>
     </header>
   );
-}
+};
 
 export default AppNavbar;

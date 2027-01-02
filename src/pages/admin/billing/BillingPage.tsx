@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { LuBuilding2, LuCheck, LuFileText, LuUsers } from 'react-icons/lu';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-import { getEffectiveTier, useSubscriptionStore } from '@/stores/data/SubscriptionStore';
+import { getEffectiveTier, isSubscriptionOnActiveTrial, useSubscriptionStore } from '@/stores/data/SubscriptionStore';
 import { usePricingStore } from '@/stores/data/PricingStore';
 import { useIsBusinessOwner } from '@/hooks/useBusinessRole';
 import { useSubscriptionUsage, type UsageMetric } from '@/hooks/useSubscriptionUsage';
@@ -76,6 +76,7 @@ export function BillingPage() {
   const currentSubscription = useSubscriptionStore((s) => s.currentSubscription);
   const fetchForBusiness = useSubscriptionStore((s) => s.fetchForBusiness);
   const selectFreeTier = useSubscriptionStore((s) => s.selectFreeTier);
+  const redeemPromoCode = useSubscriptionStore((s) => s.redeemPromoCode);
   const startPaidCheckout = useSubscriptionStore((s) => s.startPaidCheckout);
 
   const businessId = currentBusiness?.id ?? null;
@@ -84,6 +85,9 @@ export function BillingPage() {
   const [pendingTier, setPendingTier] = useState<SubscriptionTier | null>(null);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
   const [changeModalTarget, setChangeModalTarget] = useState<SubscriptionTier | null>(null);
+  const [promoCode, setPromoCode] = useState('');
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [redeemingPromo, setRedeemingPromo] = useState(false);
   const liveAmounts = usePricingStore((s) => s.liveAmounts);
   const fetchLivePricing = usePricingStore((s) => s.fetchLivePricing);
   const pricingTiers = useMemo(() => withLivePricing(PRICING_TIERS, liveAmounts), [liveAmounts]);
@@ -103,9 +107,51 @@ export function BillingPage() {
   const currentTier = getPricingTier(effectiveTier);
   const currentPeriod: BillingPeriod =
     currentSubscription?.status === 'active' ? currentSubscription.billing_period : 'monthly';
+  const isTrial = isSubscriptionOnActiveTrial(currentSubscription);
+  const trialEndsAt = currentSubscription?.trial_ends_at
+    ? new Date(
+        currentSubscription.trial_ends_at.includes('T')
+          ? currentSubscription.trial_ends_at
+          : `${currentSubscription.trial_ends_at.replace(' ', 'T')}Z`
+      )
+    : null;
+  const trialDaysLeft =
+    isTrial && trialEndsAt
+      ? Math.max(1, Math.ceil((trialEndsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+      : 0;
+  const trialEndLabel =
+    trialEndsAt && Number.isFinite(trialEndsAt.getTime())
+      ? trialEndsAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+      : '';
+  const trialFallbackName = getPricingTier(currentSubscription?.trial_fallback_tier ?? 'bronze').name;
   // Already paying for something — switching tiers goes through the password-confirmed
   // change-plan flow (prorated upgrade or a scheduled downgrade) rather than a fresh checkout.
-  const hasActivePaidPlan = effectiveTier !== 'free';
+  // A promo trial has no saved card yet, so paid plans still go through fresh checkout.
+  const hasActivePaidPlan = effectiveTier !== 'free' && !isTrial;
+
+  const handleRedeemPromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessId) return;
+    const code = promoCode.trim();
+    if (!code) {
+      setPromoError('Enter the promo code we sent you.');
+      return;
+    }
+    setPromoError(null);
+    setRedeemingPromo(true);
+    try {
+      const updated = await redeemPromoCode(businessId, code);
+      setPromoCode('');
+      toast.success(`Promo code accepted — your ${getPricingTier(updated.tier).name} trial is active!`);
+      trackEvent('promo_code_redeemed', { source: 'billing', tier: updated.tier });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not redeem that promo code';
+      setPromoError(message);
+      toast.error(message);
+    } finally {
+      setRedeemingPromo(false);
+    }
+  };
 
   const handleChangePlan = async (tier: SubscriptionTier) => {
     if (!businessId) return;
@@ -113,11 +159,19 @@ export function BillingPage() {
       setChangeModalTarget(tier);
       return;
     }
+    if (isTrial && tier === 'free') {
+      if (!confirm('End your Silver trial now and switch to the Free plan?')) return;
+    }
+    if (isTrial && tier !== 'free') {
+      if (!confirm(`Starting checkout will end your Silver trial and move you to the paid ${getPricingTier(tier).name} plan. Continue?`)) {
+        return;
+      }
+    }
     setPendingTier(tier);
     try {
       if (tier === 'free') {
         await selectFreeTier(businessId);
-        toast.success('Switched to the Free plan');
+        toast.success(isTrial ? 'Trial ended — switched to the Free plan' : 'Switched to the Free plan');
         return;
       }
       const email = sessionUser?.email;
@@ -186,7 +240,12 @@ export function BillingPage() {
             <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">Current plan</h3>
             <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
               {currentTier.name}
-              {currentTier.amount > 0 && (
+              {isTrial && (
+                <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
+                  Promo trial
+                </span>
+              )}
+              {currentTier.amount > 0 && !isTrial && (
                 <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
                   · billed {currentPeriod === 'annually' ? 'annually' : 'monthly'}
                 </span>
@@ -216,8 +275,27 @@ export function BillingPage() {
           <UsageRow icon={<LuFileText className="w-5 h-5" />} metric={usage.invoicesThisMonth} />
         </div>
 
+        {isTrial && (
+          <div className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-100">
+            <p className="font-semibold">
+              {currentTier.name} trial — {trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left
+            </p>
+            <p className="mt-1 text-xs text-indigo-800 dark:text-indigo-200">
+              Your promo code unlocked {currentTier.name} until {trialEndLabel}, with no card required. After that the account moves to {trialFallbackName} unless you choose a paid plan.
+            </p>
+          </div>
+        )}
+
         {currentSubscription?.tier !== 'free' && currentSubscription?.status === 'active' && (
-          currentSubscription?.subscription_token ? (
+          isTrial ? (
+            <button
+              type="button"
+              onClick={() => void handleChangePlan('free')}
+              className="mt-4 text-sm text-red-600 hover:text-red-500 underline"
+            >
+              End trial and switch to Free
+            </button>
+          ) : currentSubscription?.subscription_token ? (
             <button
               type="button"
               onClick={() => setChangeModalTarget('free')}
@@ -232,6 +310,43 @@ export function BillingPage() {
           )
         )}
       </div>
+
+      {!hasActivePaidPlan && !isTrial && (
+        <form
+          onSubmit={(e) => void handleRedeemPromoCode(e)}
+          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800"
+        >
+          <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">Have a promo code?</h3>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Enter the code we sent you after you created your account to unlock a free Silver trial.
+          </p>
+          <div className="mt-3 flex flex-wrap items-start gap-2">
+            <div className="flex-1 min-w-[200px]">
+              <input
+                type="text"
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                placeholder="FORO-SILVER-XXXXXXXX"
+                aria-label="Promo code"
+                autoComplete="off"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase tracking-wide text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+              />
+              {promoError && (
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
+                  {promoError}
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={redeemingPromo}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {redeemingPromo ? 'Redeeming…' : 'Redeem code'}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div>
         <div className="flex items-center justify-between flex-wrap gap-3 mb-3">

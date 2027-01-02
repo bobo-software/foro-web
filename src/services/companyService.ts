@@ -32,6 +32,8 @@ interface ApiCompanyRow {
   documentTemplate: string | null;
   showLogoOnDocuments: boolean | null;
   taxEnabled: boolean | null;
+  dunningOptOut: boolean | null;
+  paystackSubaccountCode: string | null;
   companyType: string | null;
   linkedBusinessId: number | null;
 }
@@ -74,6 +76,8 @@ function fromApi(row: ApiCompanyRow): Company {
     document_template: row.documentTemplate ?? undefined,
     show_logo_on_documents: row.showLogoOnDocuments ?? undefined,
     tax_enabled: row.taxEnabled ?? undefined,
+    dunning_opt_out: row.dunningOptOut ?? undefined,
+    paystack_subaccount_code: row.paystackSubaccountCode ?? null,
     company_type: (row.companyType as Company['company_type']) ?? 'customer',
     linked_business_id: row.linkedBusinessId ?? null,
     created_at: row.createdAt ?? undefined,
@@ -103,6 +107,8 @@ function toApiBody(data: Partial<CreateCompanyDto>): Record<string, unknown> {
   if (data.document_template !== undefined) body.documentTemplate = data.document_template;
   if (data.show_logo_on_documents !== undefined) body.showLogoOnDocuments = data.show_logo_on_documents;
   if (data.tax_enabled !== undefined) body.taxEnabled = data.tax_enabled;
+  if (data.dunning_opt_out !== undefined) body.dunningOptOut = data.dunning_opt_out;
+  if (data.paystack_subaccount_code !== undefined) body.paystackSubaccountCode = data.paystack_subaccount_code;
   if (data.company_type !== undefined) body.companyType = data.company_type;
   return body;
 }

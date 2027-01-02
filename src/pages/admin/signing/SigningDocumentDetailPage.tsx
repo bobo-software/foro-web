@@ -10,6 +10,7 @@ import {
   LuRefreshCw,
   LuSend,
   LuTrash2,
+  LuUserPlus,
 } from 'react-icons/lu';
 import SigningDocumentPreview from '../../../components/elements/SigningDocumentPreview';
 import SignDocumentModal from '../../../components/modals/SignDocumentModal';
@@ -30,7 +31,7 @@ const ACTION_CLASS =
 const PRIMARY = `${ACTION_CLASS} bg-indigo-600 text-white hover:bg-indigo-500`;
 const SECONDARY = `${ACTION_CLASS} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700`;
 
-type ConfirmAction = 'void' | 'trash' | 'resend' | null;
+type ConfirmAction = 'void' | 'trash' | 'resend' | 'accountInvite' | null;
 
 export function SigningDocumentDetailPage() {
   const { id } = useParams();
@@ -51,6 +52,7 @@ export function SigningDocumentDetailPage() {
   const [confirm, setConfirm] = useState<ConfirmAction>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [accountInviteEligible, setAccountInviteEligible] = useState(false);
 
   const applyDocument = useCallback(
     async (next: SigningDocument) => {
@@ -77,6 +79,24 @@ export function SigningDocumentDetailPage() {
   useEffect(() => {
     if (companies.length === 0) fetchCompanies();
   }, [companies.length, fetchCompanies]);
+
+  useEffect(() => {
+    if (!doc || doc.status !== 'signed') {
+      setAccountInviteEligible(false);
+      return;
+    }
+    let cancelled = false;
+    SigningDocumentService.getAccountInviteEligibility(doc.id)
+      .then((eligible) => {
+        if (!cancelled) setAccountInviteEligible(eligible);
+      })
+      .catch(() => {
+        if (!cancelled) setAccountInviteEligible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc]);
 
   useEffect(() => {
     if (!business?.logo_url || business.show_logo_on_documents === false) {
@@ -133,6 +153,18 @@ export function SigningDocumentDetailPage() {
     if (!doc) return;
     if (confirm === 'void') await run(() => SigningDocumentService.void(doc.id), 'Document voided');
     if (confirm === 'resend') await run(() => SigningDocumentService.resend(doc.id), 'Signing link resent');
+    if (confirm === 'accountInvite') {
+      setBusy(true);
+      try {
+        const result = await SigningDocumentService.resendAccountInvite(doc.id);
+        toast.success(`Account invite sent to ${result.emailedTo}`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not send account invite');
+      } finally {
+        setBusy(false);
+        setConfirm(null);
+      }
+    }
     if (confirm === 'trash') {
       setBusy(true);
       try {
@@ -175,6 +207,11 @@ export function SigningDocumentDetailPage() {
       body: `A new link is emailed to ${doc.recipient_email ?? 'the recipient'}. The previous link stops working.`,
       label: 'Resend',
     },
+    accountInvite: {
+      title: 'Resend account invite',
+      body: `A new "Create your login" link is emailed to ${doc.recipient_email ?? 'the signer'}. The previous account-invite link stops working.`,
+      label: 'Send invite',
+    },
     trash: { title: 'Move to trash', body: 'You can restore it from the Trash tab.', label: 'Move to trash' },
   };
 
@@ -213,6 +250,16 @@ export function SigningDocumentDetailPage() {
                 <LuBan size={13} /> Void
               </button>
             </>
+          )}
+          {doc.status === 'signed' && accountInviteEligible && (
+            <button
+              type="button"
+              className={SECONDARY}
+              onClick={() => setConfirm('accountInvite')}
+              disabled={busy}
+            >
+              <LuUserPlus size={13} /> Resend account invite
+            </button>
           )}
           <button type="button" className={SECONDARY} onClick={download} disabled={downloading}>
             <LuFileDown size={13} /> {downloading ? 'Preparing…' : 'Download PDF'}

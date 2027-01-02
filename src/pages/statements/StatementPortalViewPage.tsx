@@ -7,6 +7,7 @@ import type { BankingDetails } from '@/types/bankingDetails';
 import { ACCOUNT_TYPES } from '@/types/bankingDetails';
 import type { StatementPortalCompany, StatementRow } from '@/types/statementPortal';
 import { formatCurrency } from '@/utils/currency';
+import { PortalDocumentRequestsSection, PortalPacksSection } from './StatementPortalExtras';
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString(undefined, { dateStyle: 'medium' });
@@ -354,6 +355,9 @@ export function StatementPortalViewPage() {
             )}
           </table>
         </div>
+
+        <PortalPacksSection companyId={companyId} />
+        <PortalDocumentRequestsSection companyId={companyId} />
       </main>
     </div>
   );

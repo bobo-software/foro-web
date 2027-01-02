@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DocumentSheet } from '@/components/elements/DocumentSheet';
 import SigningDocumentPreview from '@/components/elements/SigningDocumentPreview';
+import {
+  RECEIVED_DOCUMENT_KINDS,
+  receivedKindForSegment,
+} from '@/config/receivedDocumentKinds';
 import ReceivedDocumentsService, {
   type ReceivedSigningDocumentDetail,
 } from '@/services/receivedDocumentsService';
@@ -13,7 +17,7 @@ import type { SigningDocumentStatus, SigningDocumentView } from '@/types/signing
 import { generateInvoicePdf } from '@/utils/invoicePdf';
 import { generateQuotationPdf } from '@/utils/quotationPdf';
 import { downloadSigningDocumentPdf } from '@/utils/signingDocumentPdf';
-import { isCreditNoteInvoice } from '@/utils/invoiceLedger';
+import { isCreditNoteInvoice, isProformaInvoice } from '@/utils/invoiceLedger';
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString(undefined, { dateStyle: 'long' });
@@ -58,8 +62,10 @@ type Loaded =
 
 /** Read-only view of an invoice/quotation/signed document a linked Foro business sent you. */
 export function ReceivedDocumentPage() {
-  const { id = '', kind, docId = '' } = useParams<{ id: string; kind: string; docId: string }>();
+  const { id = '', kind: kindSegment, docId = '' } = useParams<{ id: string; kind: string; docId: string }>();
   const companyId = Number(id);
+  const docKind = receivedKindForSegment(kindSegment) ?? 'invoice';
+  const meta = RECEIVED_DOCUMENT_KINDS[docKind];
   const [doc, setDoc] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,14 +74,20 @@ export function ReceivedDocumentPage() {
     setDoc(null);
     setError(null);
     const load: Promise<Loaded> =
-      kind === 'signing-documents'
+      docKind === 'signing'
         ? ReceivedDocumentsService.getSigningDocument(companyId, Number(docId)).then((detail) => ({
             kind: 'signing-documents',
             detail,
           }))
-        : kind === 'quotations'
-          ? ReceivedDocumentsService.getQuotation(companyId, Number(docId)).then((r) => ({ kind: 'quotations', ...r }))
-          : ReceivedDocumentsService.getInvoice(companyId, Number(docId)).then((r) => ({ kind: 'invoices', ...r }));
+        : docKind === 'quotation'
+          ? ReceivedDocumentsService.getQuotation(companyId, Number(docId)).then((r) => ({
+              kind: 'quotations' as const,
+              ...r,
+            }))
+          : ReceivedDocumentsService.getInvoice(companyId, Number(docId)).then((r) => ({
+              kind: 'invoices' as const,
+              ...r,
+            }));
     load
       .then((result) => {
         if (!cancelled) setDoc(result);
@@ -86,7 +98,7 @@ export function ReceivedDocumentPage() {
     return () => {
       cancelled = true;
     };
-  }, [companyId, docId, kind]);
+  }, [companyId, docId, docKind, meta.segment]);
 
   const downloadPdf = useCallback(async () => {
     if (!doc) return;
@@ -95,9 +107,7 @@ export function ReceivedDocumentPage() {
     else await downloadSigningDocumentPdf(signingView(doc.detail));
   }, [doc]);
 
-  const backTab =
-    kind === 'signing-documents' ? 'signing-documents' : kind === 'quotations' ? 'quotations' : 'invoices';
-  const backTo = `/app/companies/${companyId}?tab=received-${backTab}`;
+  const backTo = `/app/companies/${companyId}?tab=received-${meta.segment}`;
 
   if (error) {
     return (
@@ -113,7 +123,7 @@ export function ReceivedDocumentPage() {
 
   const title =
     doc.kind === 'invoices'
-      ? `${isCreditNoteInvoice(doc.invoice) ? 'Credit note' : 'Invoice'} ${doc.invoice.invoice_number}`
+      ? `${isProformaInvoice(doc.invoice) ? 'Pro forma invoice' : isCreditNoteInvoice(doc.invoice) ? 'Credit note' : 'Invoice'} ${doc.invoice.invoice_number}`
       : doc.kind === 'quotations'
         ? `Quotation ${doc.quotation.quotation_number}`
         : doc.detail.document.title;
@@ -141,11 +151,16 @@ export function ReceivedDocumentPage() {
         </button>
       </div>
 
+      {doc.kind === 'invoices' && isProformaInvoice(doc.invoice) && (
+        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+          Pro forma — not a tax invoice. Not valid for VAT or payment.
+        </div>
+      )}
       {doc.kind === 'invoices' ? (
         <DocumentSheet
           business={doc.business}
           bankingDetails={doc.bankingDetails}
-          dateLine={`Issued ${formatDate(doc.invoice.issue_date)} · Due ${formatDate(doc.invoice.due_date)}`}
+          dateLine={`Issued ${formatDate(doc.invoice.issue_date)} · ${isProformaInvoice(doc.invoice) ? 'Valid until' : 'Due'} ${formatDate(doc.invoice.due_date)}`}
           status={doc.invoice.status}
           customerName={doc.invoice.customer_name}
           customerAddress={doc.invoice.customer_address}

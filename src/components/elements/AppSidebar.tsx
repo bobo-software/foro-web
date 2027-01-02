@@ -5,6 +5,7 @@ import {
   LuLayoutDashboard,
   LuScrollText,
   LuLibrary,
+  LuTicket,
   LuBuilding2,
   LuPackage,
   LuFileText,
@@ -15,6 +16,8 @@ import {
   LuUsers,
   LuLandmark,
   LuCalculator,
+  LuChartColumn,
+  LuBookOpen,
   LuSparkles,
   LuPanelLeftClose,
   LuPanelLeftOpen,
@@ -42,6 +45,14 @@ const FINANCE_ITEMS = [
 
 function matchesPath(pathname: string, path: string) {
   return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function businessInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'F';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? '' : '';
+  return `${first}${last}`.toUpperCase();
 }
 
 type NavGroupItem = {
@@ -221,53 +232,104 @@ const AppSidebar = () => {
   const sidebarBg = isDark ? 'bg-slate-800' : 'bg-slate-100 dark:bg-slate-800';
   const borderCls = isDark ? 'border-white/10' : 'border-slate-200 dark:border-white/10';
   const logoCls = isDark ? 'text-white' : 'text-slate-900 dark:text-white';
+  const companyName = currentBusiness?.name || 'My Company';
+  const initials = businessInitials(companyName);
+  const hasLogo = Boolean(currentBusiness?.logo_url && logoUrl);
 
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
     <aside
-      className={`${collapsed ? 'w-[60px] min-w-[60px]' : 'w-[220px] min-w-[220px]'} transition-[width,min-width] duration-200 flex flex-col shrink-0 print:hidden ${sidebarBg} text-slate-800 dark:text-slate-200 ${isDark ? 'dark' : ''}`}
+      className={`${collapsed ? 'w-[56px] min-w-[56px]' : 'w-[184px] min-w-[184px]'} transition-[width,min-width] duration-200 flex flex-col shrink-0 print:hidden ${sidebarBg} text-slate-800 dark:text-slate-200 ${isDark ? 'dark' : ''}`}
     >
       <div
         className={`border-b ${borderCls} ${
-          collapsed ? 'px-2 py-2 flex items-center justify-center' : 'px-3 py-2 flex items-center gap-2'
+          collapsed ? 'px-1.5 py-2 flex flex-col items-center gap-1.5' : 'px-3 pt-3 pb-2.5'
         }`}
       >
-        {!collapsed && currentBusiness?.logo_url && logoUrl ? (
-          <Link to="/app/dashboard" className={`no-underline min-w-0 flex-1 ${logoCls}`}>
-            <img
-              src={logoUrl}
-              alt={currentBusiness?.name || 'Company logo'}
-              className="h-9 w-auto max-w-full rounded-md object-contain object-left"
-            />
-          </Link>
-        ) : !collapsed ? (
-          <span className="flex-1" />
-        ) : null}
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          aria-label={toggleLabel}
-          aria-expanded={!collapsed}
-          title={toggleLabel}
-          className={`shrink-0 flex items-center justify-center rounded-lg p-1.5 cursor-pointer transition-colors ${
-            isDark
-              ? 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
-              : 'text-slate-500 hover:bg-slate-300/70 hover:text-slate-800'
-          }`}
-        >
-          {collapsed ? (
-            <LuPanelLeftOpen className="w-3.5 h-3.5" />
-          ) : (
-            <LuPanelLeftClose className="w-3.5 h-3.5" />
-          )}
-        </button>
+        {collapsed ? (
+          <>
+            <Link
+              to="/app/dashboard"
+              title={companyName}
+              className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg no-underline ${logoCls}`}
+            >
+              {hasLogo ? (
+                <img src={logoUrl!} alt={companyName} className="h-full w-full object-contain" />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center rounded-lg bg-indigo-600/10 text-[11px] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-200">
+                  {initials}
+                </span>
+              )}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCollapsed((value) => !value)}
+              aria-label={toggleLabel}
+              aria-expanded={false}
+              title={toggleLabel}
+              className={`shrink-0 flex items-center justify-center rounded-lg p-1.5 cursor-pointer transition-colors ${
+                isDark
+                  ? 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                  : 'text-slate-500 hover:bg-slate-300/70 hover:text-slate-800'
+              }`}
+            >
+              <LuPanelLeftOpen className="w-3.5 h-3.5" />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <Link
+                to="/app/dashboard"
+                title={companyName}
+                className={`no-underline flex min-w-0 items-center ${logoCls}`}
+              >
+                {hasLogo ? (
+                  <img
+                    src={logoUrl!}
+                    alt={companyName}
+                    className="h-16 w-auto max-w-[124px] shrink-0 rounded-lg object-contain object-left"
+                  />
+                ) : (
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-indigo-600/10 text-base font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-200">
+                    {initials}
+                  </span>
+                )}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setCollapsed((value) => !value)}
+                aria-label={toggleLabel}
+                aria-expanded
+                title={toggleLabel}
+                className={`shrink-0 flex items-center justify-center rounded-lg p-1.5 cursor-pointer transition-colors ${
+                  isDark
+                    ? 'text-slate-400 hover:bg-white/10 hover:text-slate-200'
+                    : 'text-slate-500 hover:bg-slate-300/70 hover:text-slate-800'
+                }`}
+              >
+                <LuPanelLeftClose className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="mt-2 min-w-0">
+              <p
+                className="truncate text-[12.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100"
+                title={companyName}
+              >
+                {companyName}
+              </p>
+            </div>
+          </>
+        )}
       </div>
       <nav className={`flex-1 py-2 flex flex-col gap-0 overflow-y-auto ${collapsed ? 'px-1.5' : 'px-2'}`}>
         {navLink('/app/dashboard', 'Dashboard', <LuLayoutDashboard className="w-3.5 h-3.5" />, true)}
+        {navLink('/app/practice', 'Practice', <LuBookOpen className="w-3.5 h-3.5" />)}
         {isSuperAdmin && navLink('/app/request-logs', 'Request logs', <LuScrollText className="w-3.5 h-3.5" />)}
         {isSuperAdmin && navLink('/app/known-companies', 'Known companies', <LuLibrary className="w-3.5 h-3.5" />)}
         {isSuperAdmin && navLink('/app/assistant-metrics', 'Matthew AI metrics', <LuActivity className="w-3.5 h-3.5" />)}
+        {isSuperAdmin && navLink('/app/promo-codes', 'Promo codes', <LuTicket className="w-3.5 h-3.5" />)}
         {renderNavGroup({
           label: 'Companies',
           icon: <LuBuilding2 className="w-3.5 h-3.5" />,
@@ -298,6 +360,8 @@ const AppSidebar = () => {
           ],
         })}
         {navLink('/app/documents', 'Documents', <LuFileText className="w-3.5 h-3.5" />)}
+        {navLink('/app/reports', 'Reports', <LuChartColumn className="w-3.5 h-3.5" />)}
+        {navLink('/app/accounting', 'Accounting', <LuBookOpen className="w-3.5 h-3.5" />)}
         {renderNavGroup({
           label: 'Finance',
           icon: <LuWallet className="w-3.5 h-3.5" />,

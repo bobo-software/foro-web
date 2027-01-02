@@ -176,8 +176,28 @@ export class QuotationService {
     lines: (Omit<QuotationLine, 'id' | 'quotation_id'> & { item_id?: number })[]
   ): Promise<Quotation> {
     const { items: _items, ...row } = data;
+    const quotationBody = toApiBody(row);
+    // Full update sends the complete form state, so an absent optional field means
+    // the user cleared it. Send explicit nulls so the API actually clears the column
+    // instead of keeping the previous value.
+    const clearableKeys = [
+      'projectId',
+      'validUntil',
+      'customerAddress',
+      'customerVatNumber',
+      'deliveryAddress',
+      'deliveryConditions',
+      'orderNumber',
+      'terms',
+      'notes',
+    ];
+    for (const key of clearableKeys) {
+      if (quotationBody[key] === undefined || quotationBody[key] === '') {
+        quotationBody[key] = null;
+      }
+    }
     const response = await foroApiClient.put<{ quotation: ApiQuotationRow }>(`${BASE}/${id}/full`, {
-      quotation: toApiBody(row),
+      quotation: quotationBody,
       lines: lines.map(toApiLine),
     });
     return normalizeQuotation(response.data.quotation);

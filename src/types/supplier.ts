@@ -46,6 +46,9 @@ export interface SupplierItem {
   lead_time_days?: number;
   unit_type?: 'qty' | 'hrs';
   notes?: string;
+  is_subscription?: boolean;
+  recurrence_interval?: SupplierRecurrenceInterval | null;
+  next_expected_payment_date?: string | null;
   created_at?: string;
   updated_at?: string;
 }

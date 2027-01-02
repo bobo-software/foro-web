@@ -21,6 +21,8 @@ export interface Business {
   show_logo_on_documents?: boolean;
   /** Whether tax/VAT should be applied on this business's invoices and quotations */
   tax_enabled?: boolean;
+  /** Paystack subaccount code (ACCT_...) customer invoice payments settle into */
+  paystack_subaccount_code?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -37,6 +39,7 @@ export interface CreateBusinessDto {
   document_template?: DocumentTemplateId;
   show_logo_on_documents?: boolean;
   tax_enabled?: boolean;
+  paystack_subaccount_code?: string | null;
 }
 
 export interface UserBusiness {

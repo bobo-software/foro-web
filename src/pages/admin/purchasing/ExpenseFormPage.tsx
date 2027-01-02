@@ -9,8 +9,11 @@ import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useExpenseStore } from '@/stores/data/ExpenseStore';
 import { useAccountStore } from '@/stores/data/AccountStore';
 import StorageService from '@/services/storageService';
+import LedgerService from '@/services/ledgerService';
+import type { LedgerAccount } from '@/types/ledger';
 import type { ExpenseCategory } from '@/types/expense';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_OPTIONS } from '@/types/expense';
+import { TAX_CODE_OPTIONS, type TaxCode } from '@/types/taxCodes';
 import { PAYMENT_METHODS } from '@/types/payment';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCurrency } from '@/utils/currency';
@@ -41,6 +44,7 @@ export function ExpenseFormPage() {
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
 
   const [category, setCategory] = useState<ExpenseCategory | ''>('');
+  const [taxCode, setTaxCode] = useState<TaxCode>('out_of_scope');
   const [amount, setAmount] = useState(() => (!isEdit ? searchParams.get('amount') ?? '' : ''));
   const [date, setDate] = useState(localDateISO);
   const [payee, setPayee] = useState('');
@@ -48,6 +52,8 @@ export function ExpenseFormPage() {
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [accountId, setAccountId] = useState(() => searchParams.get('account_id') ?? '');
+  const [ledgerAccounts, setLedgerAccounts] = useState<LedgerAccount[]>([]);
+  const [ledgerAccountId, setLedgerAccountId] = useState('');
   const [invoicePath, setInvoicePath] = useState<string | null>(null);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [removeInvoice, setRemoveInvoice] = useState(false);
@@ -60,6 +66,24 @@ export function ExpenseFormPage() {
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts, businessId]);
+
+  useEffect(() => {
+    if (businessId == null) {
+      setLedgerAccounts([]);
+      return;
+    }
+    let cancelled = false;
+    LedgerService.listAccounts(businessId)
+      .then((rows) => {
+        if (!cancelled) setLedgerAccounts(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setLedgerAccounts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId]);
 
   useEffect(() => {
     if (isEdit) return;
@@ -80,6 +104,7 @@ export function ExpenseFormPage() {
           return;
         }
         setCategory(row.category);
+        setTaxCode(row.tax_code ?? 'out_of_scope');
         setAmount(String(row.amount));
         setDate(row.date);
         setPayee(row.payee ?? '');
@@ -87,6 +112,7 @@ export function ExpenseFormPage() {
         setReference(row.reference ?? '');
         setNotes(row.notes ?? '');
         setAccountId(row.account_id != null ? String(row.account_id) : '');
+        setLedgerAccountId(row.ledger_account_id != null ? String(row.ledger_account_id) : '');
         setInvoicePath(row.invoice_path ?? null);
         setInvoiceFile(null);
         setRemoveInvoice(false);
@@ -144,6 +170,21 @@ export function ExpenseFormPage() {
         label: `${account.name}${account.isArchived ? ' (archived)' : ''} — ${formatCurrency(account.balance, account.currency)}`,
       })),
   ];
+  const expenseLedgerAccounts = ledgerAccounts
+    .filter(
+      (account) =>
+        account.type === 'expense' &&
+        (account.isActive || String(account.id) === ledgerAccountId),
+    )
+    .slice()
+    .sort((a, b) => a.code.localeCompare(b.code));
+  const ledgerAccountOptions = [
+    { value: '', label: 'Operating expenses (default)' },
+    ...expenseLedgerAccounts.map((account) => ({
+      value: String(account.id),
+      label: `${account.code} — ${account.name}${account.isActive ? '' : ' (inactive)'}`,
+    })),
+  ];
   const accountBalanceAfter =
     selectedAccount && Number.isFinite(parsedAmountPreview) && parsedAmountPreview > 0
       ? selectedAccount.balance - parsedAmountPreview
@@ -171,12 +212,14 @@ export function ExpenseFormPage() {
       date,
       amount: parsedAmount,
       category,
+      tax_code: taxCode,
       payee: payee.trim() || undefined,
       payment_method: method,
       reference: reference.trim() || undefined,
       notes: notes.trim() || undefined,
       invoice_path: removeInvoice ? null : invoicePath,
       account_id: accountId ? Number(accountId) : null,
+      ledger_account_id: ledgerAccountId ? Number(ledgerAccountId) : null,
     });
     if (!validation.success) {
       toast.error(validation.error.issues[0]?.message ?? 'Check the expense details');
@@ -201,12 +244,14 @@ export function ExpenseFormPage() {
         amount: validation.data.amount,
         currency: 'ZAR',
         category: validation.data.category,
+        tax_code: validation.data.tax_code ?? taxCode,
         payee: validation.data.payee ?? null,
         payment_method: validation.data.payment_method,
         reference: validation.data.reference ?? null,
         notes: validation.data.notes ?? null,
         invoice_path: nextInvoicePath,
         account_id: validation.data.account_id ?? null,
+        ledger_account_id: validation.data.ledger_account_id ?? null,
       };
       if (isEdit && expenseId != null) {
         await updateExpense(expenseId, payload);
@@ -254,6 +299,24 @@ export function ExpenseFormPage() {
             }}
             required
           />
+          <AppLabeledSelectInput
+            label="VAT code"
+            value={taxCode}
+            options={TAX_CODE_OPTIONS}
+            onChange={(e) => setTaxCode(e.target.value as TaxCode)}
+          />
+          <div className="space-y-1">
+            <AppLabeledSelectInput
+              label="Expense account (GL)"
+              value={ledgerAccountId}
+              options={ledgerAccountOptions}
+              onChange={(e) => setLedgerAccountId(e.target.value)}
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Which expense account this posts to in the ledger and P&L. Leave as default unless
+              you want it split out from Operating expenses.
+            </p>
+          </div>
           <div className="space-y-2">
             <AppLabeledSelectInput
               label="Pay towards account (optional)"

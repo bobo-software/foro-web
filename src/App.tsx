@@ -90,6 +90,17 @@ const BudgetingPage = lazy(() => import('@pages/admin/budgeting/BudgetingPage').
 const BudgetFormPage = lazy(() => import('@pages/admin/budgeting/BudgetFormPage').then((m) => ({ default: m.BudgetFormPage })));
 const BudgetDetailPage = lazy(() => import('@pages/admin/budgeting/BudgetDetailPage').then((m) => ({ default: m.BudgetDetailPage })));
 const BudgetCategoriesPage = lazy(() => import('@pages/admin/budgeting/BudgetCategoriesPage').then((m) => ({ default: m.BudgetCategoriesPage })));
+const AgedReportPage = lazy(() => import('@pages/admin/reports/AgedReportPage').then((m) => ({ default: m.AgedReportPage })));
+const DunningPage = lazy(() => import('@pages/admin/reports/DunningPage').then((m) => ({ default: m.DunningPage })));
+const VatReportPage = lazy(() => import('@pages/admin/reports/VatReportPage').then((m) => ({ default: m.VatReportPage })));
+const CashFlowForecastPage = lazy(() => import('@pages/admin/reports/CashFlowForecastPage').then((m) => ({ default: m.CashFlowForecastPage })));
+const ProjectProfitabilityPage = lazy(() => import('@pages/admin/reports/ProjectProfitabilityPage').then((m) => ({ default: m.ProjectProfitabilityPage })));
+const PracticePage = lazy(() => import('@pages/admin/practice/PracticePage').then((m) => ({ default: m.PracticePage })));
+const PracticeClientPage = lazy(() => import('@pages/admin/practice/PracticeClientPage').then((m) => ({ default: m.PracticeClientPage })));
+const DocumentRequestPortalPage = lazy(() => import('@pages/practice/DocumentRequestPortalPage').then((m) => ({ default: m.DocumentRequestPortalPage })));
+const AccountingPage = lazy(() => import('@pages/admin/accounting/AccountingPage').then((m) => ({ default: m.AccountingPage })));
+const InventoryReportPage = lazy(() => import('@pages/admin/reports/InventoryReportPage').then((m) => ({ default: m.InventoryReportPage })));
+const RecurringInvoicesPage = lazy(() => import('@pages/admin/recurring/RecurringInvoicesPage').then((m) => ({ default: m.RecurringInvoicesPage })));
 const TaxReturnDetailPage = lazy(() => import('@pages/admin/tax/TaxReturnDetailPage').then((m) => ({ default: m.TaxReturnDetailPage })));
 const EmployeeListPage = lazy(() => import('@pages/admin/payroll/EmployeeListPage').then((m) => ({ default: m.EmployeeListPage })));
 const EmployeeFormPage = lazy(() => import('@pages/admin/payroll/EmployeeFormPage').then((m) => ({ default: m.EmployeeFormPage })));
@@ -125,6 +136,7 @@ const StatementsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').th
 const PreferencesSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.PreferencesSettingsTab })));
 const TeamSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.TeamSettingsTab })));
 const ConnectionsSettingsTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.ConnectionsSettingsTab })));
+const AuditTrailTab = lazy(() => import('@pages/admin/settings/tabs').then((m) => ({ default: m.AuditTrailTab })));
 const BillingPage = lazy(() => import('@/pages/admin/billing/BillingPage').then((m) => ({ default: m.BillingPage })));
 const AssistantPage = lazy(() => import('@/pages/admin/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const PaymentSuccess = lazy(() => import('@pages/payment/PaymentSuccess').then((m) => ({ default: m.PaymentSuccess })));
@@ -140,6 +152,8 @@ const StatementPortalInvoiceViewPage = lazy(() => import('@pages/statements/Stat
 const RequestLogsPage = lazy(() => import('@pages/superadmin/RequestLogsPage').then((m) => ({ default: m.RequestLogsPage })));
 const KnownCompaniesPage = lazy(() => import('@pages/superadmin/KnownCompaniesPage').then((m) => ({ default: m.KnownCompaniesPage })));
 const AssistantMetricsPage = lazy(() => import('@pages/superadmin/AssistantMetricsPage').then((m) => ({ default: m.AssistantMetricsPage })));
+const PromoCodesPage = lazy(() => import('@pages/superadmin/PromoCodesPage').then((m) => ({ default: m.PromoCodesPage })));
+const WelcomePage = lazy(() => import('@pages/WelcomePage').then((m) => ({ default: m.WelcomePage })));
 
 /**
  * Redirects legacy Payments / Purchasing URLs to the unified Finance section,
@@ -267,6 +281,7 @@ function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/verify-otp" element={<VerifyOtp />} />
             <Route
               path="/setup-password"
@@ -292,10 +307,12 @@ function App() {
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="/superadmin/request-logs" element={<Navigate to="/app/request-logs" replace />} />
             <Route path="/superadmin/known-companies" element={<Navigate to="/app/known-companies" replace />} />
+            <Route path="/superadmin/promo-codes" element={<Navigate to="/app/promo-codes" replace />} />
             <Route path="/invite/:token" element={<InviteAccept />} />
             <Route path="/invite/:token/accept" element={<InvitePostAuth />} />
             <Route path="/company-invite/:token" element={<CompanyInvitePage />} />
             <Route path="/company-invite/:token/accept" element={<CompanyInvitePostAuth />} />
+            <Route path="/document-request/:token" element={<DocumentRequestPortalPage />} />
             <Route path="/portal/v/:portalToken" element={<PortalProjectViewPage />} />
             <Route path="/portal" element={<PortalLandingPage />} />
             <Route path="/statements" element={<StatementPortalEntryPage />} />
@@ -325,6 +342,7 @@ function App() {
               <Route path="request-logs" element={<RequireSuperAdmin><RequestLogsPage /></RequireSuperAdmin>} />
               <Route path="known-companies" element={<RequireSuperAdmin><KnownCompaniesPage /></RequireSuperAdmin>} />
               <Route path="assistant-metrics" element={<RequireSuperAdmin><AssistantMetricsPage /></RequireSuperAdmin>} />
+              <Route path="promo-codes" element={<RequireSuperAdmin><PromoCodesPage /></RequireSuperAdmin>} />
               <Route path="tasks" element={<MyTasksPage />} />
               <Route path="projects" element={<ProjectsOverviewPage />} />
               <Route path="companies" element={<Outlet />}>
@@ -358,9 +376,11 @@ function App() {
                 <Route path="invoices" element={<InvoiceList />} />
                 <Route path="quotations" element={<QuotationList />} />
                 <Route path="credit-notes" element={<InvoiceList documentKind="credit_note" />} />
+                <Route path="pro-formas" element={<InvoiceList documentKind="proforma" />} />
                 <Route path="signing" element={<SigningDocumentList />} />
                 <Route path="received" element={<ReceivedDocumentsTab />} />
                 <Route path="purchase-orders" element={<PurchaseOrderListPage />} />
+                <Route path="recurring" element={<RecurringInvoicesPage />} />
                 <Route path="trash" element={<DocumentsTrashPage />} />
               </Route>
               <Route path="documents/signing/new" element={<SigningDocumentFormPage />} />
@@ -376,6 +396,7 @@ function App() {
               <Route path="finance/bills" element={<Navigate to="/app/finance/expenses" replace />} />
               <Route path="finance/expenses" element={<ExpensesPage />} />
               <Route path="finance/expenses/summary" element={<ExpensesPage />} />
+              <Route path="finance/expenses/receipts" element={<ExpensesPage />} />
               <Route path="finance/accounts" element={<LegacyFinanceAccountsRedirect />} />
               <Route path="finance/accounts/*" element={<LegacyFinanceAccountsRedirect />} />
               <Route path="finance/expenses/accounts" element={<ExpensesPage />} />
@@ -429,6 +450,16 @@ function App() {
               <Route path="budgeting/budgets/:id" element={<BudgetDetailPage />} />
               <Route path="budgeting/budgets/:id/edit" element={<BudgetFormPage />} />
               <Route path="budgeting/categories" element={<BudgetCategoriesPage />} />
+              <Route path="reports" element={<Navigate to="/app/reports/aged" replace />} />
+              <Route path="reports/aged" element={<AgedReportPage />} />
+              <Route path="reports/dunning" element={<DunningPage />} />
+              <Route path="reports/vat" element={<VatReportPage />} />
+              <Route path="reports/cash-flow" element={<CashFlowForecastPage />} />
+              <Route path="reports/project-profitability" element={<ProjectProfitabilityPage />} />
+              <Route path="reports/inventory" element={<InventoryReportPage />} />
+              <Route path="accounting" element={<AccountingPage />} />
+              <Route path="practice" element={<PracticePage />} />
+              <Route path="practice/clients/:businessId" element={<PracticeClientPage />} />
               <Route path="quotations" element={<Outlet />}>
                 <Route index element={<QuotationListPage />} />
                 <Route path="create" element={<QuotationFormPage />} />
@@ -444,6 +475,7 @@ function App() {
                 <Route path="statements" element={<StatementsSettingsTab />} />
                 <Route path="preferences" element={<PreferencesSettingsTab />} />
                 <Route path="team" element={<TeamSettingsTab />} />
+                <Route path="audit" element={<AuditTrailTab />} />
                 <Route path="connections" element={<ConnectionsSettingsTab />} />
               </Route>
             </Route>

@@ -4,7 +4,12 @@ import { AppDataTable, type AppDataTableColumn } from '@/components/elements/App
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useReceivedDocumentsStore } from '@/stores/data/ReceivedDocumentsStore';
-import type { ReceivedDocumentKind, ReceivedDocumentSummary } from '@/services/receivedDocumentsService';
+import {
+  RECEIVED_DOCUMENT_KINDS,
+  RECEIVED_DOCUMENT_KIND_LIST,
+  type ReceivedDocumentKind,
+  type ReceivedDocumentSummary,
+} from '@/config/receivedDocumentKinds';
 import { formatCurrency } from '@/utils/currency';
 import { formatDate } from '@/pages/admin/companies/companyPage/tabs/types';
 
@@ -12,16 +17,8 @@ type KindFilter = 'all' | ReceivedDocumentKind;
 
 const KIND_OPTIONS: { value: KindFilter; label: string }[] = [
   { value: 'all', label: 'All documents' },
-  { value: 'quotation', label: 'Quotations' },
-  { value: 'invoice', label: 'Invoices' },
-  { value: 'signing', label: 'Signing documents' },
+  ...RECEIVED_DOCUMENT_KIND_LIST.map((meta) => ({ value: meta.kind, label: meta.filterLabel })),
 ];
-
-const KIND_PATH: Record<ReceivedDocumentKind, string> = {
-  quotation: 'quotations',
-  invoice: 'invoices',
-  signing: 'signing-documents',
-};
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -56,13 +53,16 @@ export function ReceivedDocumentsTab() {
         id: 'kind',
         header: 'Type',
         cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => (row.kind === 'signing' ? 'Signed' : capitalize(row.kind)),
+        render: (row) =>
+          row.kind === 'invoice' && row.documentKind === 'proforma'
+            ? 'Pro forma'
+            : RECEIVED_DOCUMENT_KINDS[row.kind].typeLabel,
       },
       {
         id: 'number',
         header: 'Number',
         cellClassName: 'text-slate-700 dark:text-slate-200',
-        render: (row) => (row.kind === 'signing' ? row.title ?? '—' : row.number || '—'),
+        render: (row) => (row.kind === 'signing' ? row.title : row.number || '—'),
       },
       {
         id: 'issue_date',
@@ -74,7 +74,8 @@ export function ReceivedDocumentsTab() {
         id: 'due',
         header: 'Due / valid until',
         cellClassName: 'text-slate-600 dark:text-slate-300',
-        render: (row) => (row.dueDate ? formatDate(row.dueDate) : '—'),
+        render: (row) =>
+          row.kind === 'signing' ? '—' : row.dueDate ? formatDate(row.dueDate) : '—',
       },
       {
         id: 'status',
@@ -86,7 +87,10 @@ export function ReceivedDocumentsTab() {
         header: 'Total',
         align: 'right',
         cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) => (row.kind === 'signing' ? '—' : formatCurrency(Number(row.total), row.currency)),
+        render: (row) =>
+          row.kind === 'signing'
+            ? '—'
+            : formatCurrency(Number(row.total), row.currency),
       },
     ],
     [],
@@ -111,7 +115,9 @@ export function ReceivedDocumentsTab() {
         data={documents}
         getRowKey={(row) => `${row.kind}-${row.id}`}
         onRowClick={(row) =>
-          navigate(`/app/companies/${row.companyId}/received/${KIND_PATH[row.kind]}/${row.id}`)
+          navigate(
+            `/app/companies/${row.companyId}/received/${RECEIVED_DOCUMENT_KINDS[row.kind].segment}/${row.id}`,
+          )
         }
         loading={loading}
         error={error}

@@ -7,7 +7,11 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
 import { formatCurrency } from '@/utils/currency';
-import { isCreditNoteInvoice, invoiceTableRowClassName } from '@/utils/invoiceLedger';
+import {
+  isCreditNoteInvoice,
+  isProformaInvoice,
+  invoiceTableRowClassName,
+} from '@/utils/invoiceLedger';
 import type { Invoice } from '@/types/invoice';
 import { useInvoiceStore } from '@/stores/data/InvoiceStore';
 import type { CompanyTabProps } from './types';
@@ -33,7 +37,10 @@ export function CompanyInvoicesTab({ company, selectedProjectId, invoices, docsL
   const [menuInvoice, setMenuInvoice] = useState<Invoice | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const sortedInvoices = useMemo(() => sortInvoicesByIssueDateDesc(invoices), [invoices]);
+  const sortedInvoices = useMemo(
+    () => sortInvoicesByIssueDateDesc(invoices.filter((inv) => !isProformaInvoice(inv))),
+    [invoices],
+  );
 
   const closeMenu = useCallback(() => {
     setMenuAnchor(null);
@@ -204,7 +211,7 @@ export function CompanyInvoicesTab({ company, selectedProjectId, invoices, docsL
               <ListItemText>Edit</ListItemText>
             </MenuItem>
           )}
-          {menuInvoice && !isCreditNoteInvoice(menuInvoice) && menuInvoice.id != null && (
+          {menuInvoice && !isCreditNoteInvoice(menuInvoice) && !isProformaInvoice(menuInvoice) && menuInvoice.id != null && (
             <MenuItem component={Link} to={creditNoteHref} onClick={closeMenu} className="no-underline text-inherit">
               <ListItemIcon>
                 <NoteAddOutlinedIcon fontSize="small" className="text-violet-600" />

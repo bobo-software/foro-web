@@ -13,6 +13,7 @@ export function InvoiceFormPage() {
   const creditFromParam = searchParams.get('credit_from');
   const creditFromInvoiceId = creditFromParam ? parseInt(creditFromParam, 10) : undefined;
   const standaloneCreditNote = searchParams.get('credit_note') === '1';
+  const standaloneProforma = searchParams.get('proforma') === '1';
   const fromCompany = searchParams.get('from_company');
   const companyInvoicesTab = fromCompany ? `/app/companies/${fromCompany}?tab=invoices` : null;
 
@@ -21,6 +22,7 @@ export function InvoiceFormPage() {
       invoiceId={invoiceId}
       creditFromInvoiceId={Number.isFinite(creditFromInvoiceId) ? creditFromInvoiceId : undefined}
       standaloneCreditNote={standaloneCreditNote}
+      standaloneProforma={standaloneProforma}
       initialCompanyId={initialCompanyId}
       initialProjectId={initialProjectId}
       onSuccess={(createdId, mode) => {

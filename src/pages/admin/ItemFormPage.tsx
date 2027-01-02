@@ -5,12 +5,15 @@ import ItemService from '@/services/itemService';
 import StockItemBomService from '@/services/stockItemBomService';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useItemStore } from '@/stores/data/ItemStore';
+import { useCanManagePayroll } from '@/hooks/useBusinessRole';
 import type { CreateItemDto, Item, StockItemType } from '@/types/item';
 import { itemFormWithBomSchema } from '@/validation/schemas';
 import { wouldIntroduceBomCycle } from '@/utils/bomGraph';
 import AppLabledAutocomplete from '@/components/forms/AppLabledAutocomplete';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledAreaInput from '@/components/forms/AppLabledAreaInput';
+import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
+import { TAX_CODE_OPTIONS, type TaxCode } from '@/types/taxCodes';
 import AppText from '@/components/text/AppText';
 import { formatCurrency } from '@/utils/currency';
 import toast from 'react-hot-toast';
@@ -19,6 +22,7 @@ type BomRow = {
   key: string;
   component_item_id?: number;
   quantity_per: number;
+  scrap_percent: number;
   displayName: string;
 };
 
@@ -29,7 +33,9 @@ const initial: CreateItemDto & { item_type: StockItemType } = {
   unit_price: 0,
   cost_price: undefined,
   quantity: 0,
+  reorder_level: 0,
   tax_rate: undefined,
+  tax_code: 'standard',
   item_type: 'single',
 };
 
@@ -37,6 +43,7 @@ function newBomRow(): BomRow {
   return {
     key: crypto.randomUUID?.() ?? `bom-${Date.now()}-${Math.random()}`,
     quantity_per: 1,
+    scrap_percent: 0,
     displayName: '',
   };
 }
@@ -49,6 +56,7 @@ export function ItemFormPage() {
   const navigate = useNavigate();
   const businessId = useBusinessStore((s) => s.currentBusiness?.id);
   const { items: stockItems, fetchItems } = useItemStore();
+  const { canManage: canEditCost } = useCanManagePayroll(businessId);
   const isEdit = Boolean(id);
   const [form, setForm] = useState(initial);
   const [bomRows, setBomRows] = useState<BomRow[]>([]);
@@ -77,7 +85,9 @@ export function ItemFormPage() {
             unit_price: item.unit_price ?? 0,
             cost_price: item.cost_price,
             quantity: item.quantity ?? 0,
+            reorder_level: item.reorder_level ?? 0,
             tax_rate: item.tax_rate,
+            tax_code: item.tax_code ?? 'standard',
             item_type: item.item_type === 'manufactured' ? 'manufactured' : 'single',
           });
         }
@@ -99,6 +109,7 @@ export function ItemFormPage() {
               key: `loaded-${l.id}-${l.component_item_id}`,
               component_item_id: l.component_item_id,
               quantity_per: Number(l.quantity_per),
+              scrap_percent: Number(l.scrap_percent ?? 0),
               displayName: comp?.name ?? '',
             };
           }),
@@ -136,12 +147,16 @@ export function ItemFormPage() {
       .map((r) => {
         const item = stockItems.find((i) => i.id === r.component_item_id);
         const unitCost = item?.cost_price != null ? Number(item.cost_price) : null;
+        const effectiveQty = Math.max(
+          1,
+          Math.ceil(r.quantity_per * (1 + (r.scrap_percent || 0) / 100) - 1e-9),
+        );
         return {
           key: r.key,
           name: r.displayName || 'Unknown',
-          qty: r.quantity_per,
+          qty: effectiveQty,
           unitCost,
-          lineTotal: unitCost != null ? unitCost * r.quantity_per : null,
+          lineTotal: unitCost != null ? unitCost * effectiveQty : null,
         };
       }),
     [bomRows, stockItems],
@@ -163,7 +178,11 @@ export function ItemFormPage() {
     const limits = activeRows.map((r) => {
       const item = stockItems.find((i) => i.id === r.component_item_id);
       const stock = item?.quantity != null ? Number(item.quantity) : 0;
-      return Math.floor(stock / r.quantity_per);
+      const requiredPerUnit = Math.max(
+        1,
+        Math.ceil(r.quantity_per * (1 + (r.scrap_percent || 0) / 100) - 1e-9),
+      );
+      return Math.floor(stock / requiredPerUnit);
     });
     return Math.min(...limits);
   }, [bomRows, stockItems]);
@@ -177,7 +196,11 @@ export function ItemFormPage() {
       form.item_type === 'manufactured'
         ? bomRows
             .filter((r) => r.component_item_id != null && r.quantity_per > 0)
-            .map((r) => ({ component_item_id: r.component_item_id!, quantity_per: r.quantity_per }))
+            .map((r) => ({
+              component_item_id: r.component_item_id!,
+              quantity_per: r.quantity_per,
+              scrap_percent: r.scrap_percent || 0,
+            }))
         : [];
 
     const parsed = itemFormWithBomSchema.safeParse({
@@ -187,7 +210,12 @@ export function ItemFormPage() {
       unit_price: unitPrice,
       cost_price: form.cost_price != null ? Number(form.cost_price) : undefined,
       quantity: Number.isNaN(quantity) || quantity < 0 ? 0 : quantity,
+      reorder_level:
+        form.reorder_level != null && Number(form.reorder_level) >= 0
+          ? Number(form.reorder_level)
+          : 0,
       tax_rate: form.tax_rate != null ? Number(form.tax_rate) : undefined,
+      tax_code: form.tax_code ?? 'standard',
       item_type: form.item_type,
       bom_lines: form.item_type === 'manufactured' ? bom_lines : undefined,
     });
@@ -216,7 +244,9 @@ export function ItemFormPage() {
         unit_price: parsed.data.unit_price,
         cost_price: parsed.data.cost_price,
         quantity: parsed.data.quantity ?? 0,
+        reorder_level: parsed.data.reorder_level ?? 0,
         tax_rate: parsed.data.tax_rate,
+        tax_code: parsed.data.tax_code,
         item_type: parsed.data.item_type,
       };
 
@@ -344,7 +374,7 @@ export function ItemFormPage() {
           />
           {form.item_type === 'single' && (
             <AppInputLabeled
-              label="Stock quantity"
+              label={isEdit ? 'Total stock (use Stock by warehouse on the item page)' : 'Opening stock (Main warehouse)'}
               type="number"
               min={0}
               step={1}
@@ -364,7 +394,7 @@ export function ItemFormPage() {
         <div className="h-px bg-slate-100" />
 
         {/* Pricing */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <AppInputLabeled
             label="Selling price"
             type="number"
@@ -374,23 +404,43 @@ export function ItemFormPage() {
             onChange={(e) => update('unit_price', e.target.value ? Number(e.target.value) : 0)}
           />
           <AppInputLabeled
-            label="Cost price (per item / unit)"
+            label="Avg cost price (per unit)"
             type="number"
             min={0}
             step={0.01}
             value={String(form.cost_price ?? '')}
             onChange={(e) => update('cost_price', e.target.value ? Number(e.target.value) : undefined)}
+            disabled={!canEditCost}
           />
           <AppInputLabeled
-            label="Tax rate (%)"
+            label="Reorder level"
             type="number"
             min={0}
-            max={100}
-            step={0.01}
-            value={String(form.tax_rate ?? '')}
-            onChange={(e) => update('tax_rate', e.target.value ? Number(e.target.value) : undefined)}
+            step={1}
+            value={String(form.reorder_level ?? 0)}
+            onChange={(e) =>
+              update('reorder_level', e.target.value ? Number(e.target.value) : 0)
+            }
+          />
+          <AppLabeledSelectInput
+            label="VAT code"
+            value={form.tax_code ?? 'standard'}
+            options={TAX_CODE_OPTIONS}
+            onChange={(e) => {
+              const code = e.target.value as TaxCode;
+              setForm((prev) => ({
+                ...prev,
+                tax_code: code,
+                tax_rate: code === 'standard' ? prev.tax_rate || 15 : 0,
+              }));
+            }}
           />
         </div>
+        {!canEditCost && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Only a business owner or admin can change the average cost price.
+          </p>
+        )}
 
         {/* Bill of materials */}
         {form.item_type === 'manufactured' && (
@@ -436,7 +486,7 @@ export function ItemFormPage() {
                 <div
                   key={row.key}
                   className="grid items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
-                  style={{ gridTemplateColumns: '1fr 140px 36px' }}
+                  style={{ gridTemplateColumns: '1fr 130px 110px 36px' }}
                 >
                   <AppLabledAutocomplete
                     label="Component"
@@ -458,6 +508,19 @@ export function ItemFormPage() {
                     value={String(row.quantity_per || '')}
                     onChange={(e) =>
                       updateBomRow(row.key, { quantity_per: e.target.value ? Number(e.target.value) : 0 })
+                    }
+                  />
+                  <AppInputLabeled
+                    label="Scrap %"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.1}
+                    value={String(row.scrap_percent || 0)}
+                    onChange={(e) =>
+                      updateBomRow(row.key, {
+                        scrap_percent: e.target.value ? Number(e.target.value) : 0,
+                      })
                     }
                   />
                   <button

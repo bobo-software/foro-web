@@ -12,6 +12,7 @@ import type { Address, CreateAddressDto } from '@/types/address';
 import toast from 'react-hot-toast';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
+import AppLabeledCheckbox from '@/components/forms/AppLabeledCheckbox';
 import { CompanyAddressFields } from './CompanyAddressFields';
 import { CompanyCredentialsFields } from './CompanyCredentialsFields';
 import { CompanyBankingFields } from './CompanyBankingFields';
@@ -99,6 +100,7 @@ const initial: CreateCompanyDto = {
   industry: '',
   website: '',
   notes: '',
+  dunning_opt_out: false,
   company_type: 'customer',
 };
 
@@ -210,6 +212,7 @@ export function CompanyFormPage() {
             industry: data.industry || '',
             website: data.website || '',
             notes: data.notes || '',
+            dunning_opt_out: Boolean(data.dunning_opt_out),
             company_type: data.company_type || 'customer',
           });
           setLinkedBusinessId(data.linked_business_id ?? null);
@@ -327,8 +330,8 @@ export function CompanyFormPage() {
     };
   }, [googleMapsApiKey]);
 
-  const update = (key: keyof CreateCompanyDto, value: string | undefined) => {
-    setForm((prev) => ({ ...prev, [key]: value ?? '' }));
+  const update = (key: keyof CreateCompanyDto, value: string | boolean | undefined) => {
+    setForm((prev) => ({ ...prev, [key]: value ?? '' }) as CreateCompanyDto);
   };
   const updateAddressField = (key: keyof CreateAddressDto, value: string) => {
     setAddressForm((prev) => {
@@ -616,6 +619,15 @@ export function CompanyFormPage() {
                 onChange={(e) => update('company_type', e.target.value as CreateCompanyDto['company_type'])}
                 disabled={saving}
               />
+              <div className="sm:col-span-2">
+                <AppLabeledCheckbox
+                  label="No payment reminders"
+                  helperText="Skip automatic overdue payment reminder emails for this customer."
+                  checked={Boolean(form.dunning_opt_out)}
+                  onChange={(checked) => update('dunning_opt_out', checked)}
+                  disabled={lockDetails || saving}
+                />
+              </div>
               <div className="sm:col-span-2">
                 <AppInputLabeled
                   label="Contact person"

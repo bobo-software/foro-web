@@ -1,7 +1,7 @@
 import type { Invoice, InvoiceItem } from '../types/invoice';
 import { useInvoiceStore } from '../stores/data/InvoiceStore';
 import InvoiceService from '../services/invoiceService';
-import { isCreditNoteInvoice } from './invoiceLedger';
+import { isCreditNoteInvoice, isProformaInvoice } from './invoiceLedger';
 import type { Business } from '../types/business';
 import { getTemplateConfig } from '../types/documentTemplate';
 import {
@@ -20,7 +20,16 @@ const INVOICE_STATUS_COLORS: Record<string, [number, number, number]> = {
   paid: [34, 197, 94],
   overdue: [239, 68, 68],
   cancelled: [156, 163, 175],
+  converted: [14, 116, 144],
 };
+
+export const PROFORMA_WATERMARK = 'PRO FORMA — NOT A TAX INVOICE';
+/** Retained as an alias for callers that look up the banner copy. */
+export const PROFORMA_NOT_TAX_LABEL = PROFORMA_WATERMARK;
+
+export function isProformaPdf(invoice: Pick<Invoice, 'document_kind'>): boolean {
+  return isProformaInvoice(invoice);
+}
 
 /** Fetch invoice + line items by id, then download PDF. Use from list view. */
 export async function downloadInvoicePdfById(invoiceId: number): Promise<void> {
@@ -32,16 +41,18 @@ export async function downloadInvoicePdfById(invoiceId: number): Promise<void> {
 
 export function invoicePdfFilename(invoice: Invoice): string {
   const safeNum = String(invoice.invoice_number).replace(/[^\w.-]+/g, '-');
+  if (isProformaInvoice(invoice)) return `pro-forma-${safeNum}.pdf`;
   return isCreditNoteInvoice(invoice) ? `credit-note-${safeNum}.pdf` : `invoice-${safeNum}.pdf`;
 }
 
-async function buildInvoicePdfInput(
+export async function buildInvoicePdfInput(
   invoice: Invoice,
   lineItems: InvoiceItem[],
   business?: Business | null,
   statusOverride?: Invoice['status'],
 ): Promise<StandardDocumentInput> {
   const isCn = isCreditNoteInvoice(invoice);
+  const isPf = isProformaInvoice(invoice);
   let creditedInvoiceNumber: string | null = null;
   if (invoice.credited_invoice_id != null) {
     try {
@@ -60,6 +71,7 @@ async function buildInvoicePdfInput(
   const bankingDetails = await resolveBusinessBankingDetailsText(business);
 
   const notesParts: string[] = [];
+  if (isPf) notesParts.push(`${PROFORMA_WATERMARK}. Not valid for VAT or payment.`);
   if (isCn && creditedInvoiceNumber) {
     notesParts.push(`This credit note relates to invoice #${creditedInvoiceNumber}.`);
   }
@@ -72,7 +84,7 @@ async function buildInvoicePdfInput(
       businessPhone: business?.phone,
       businessVat: business?.vat_number,
       businessReg: business?.registration_number,
-      documentTitle: isCn ? 'Credit note' : 'Invoice',
+      documentTitle: isPf ? 'Pro forma invoice' : isCn ? 'Credit note' : 'Invoice',
       documentNumber: `#${invoice.invoice_number}`,
       orderNumber: invoice.order_number,
       status: statusOverride ?? effectiveInvoiceStatus(invoice),
@@ -108,6 +120,7 @@ async function buildInvoicePdfInput(
     },
     notes: notesParts.join('\n\n') || undefined,
     filename: invoicePdfFilename(invoice),
+    watermark: isPf ? PROFORMA_WATERMARK : undefined,
     templateOverride: 'classic',
   };
 }

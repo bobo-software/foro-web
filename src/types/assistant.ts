@@ -72,7 +72,8 @@ export type AssistantActionKind =
   | 'purchase_order'
   | 'invoice_update'
   | 'quotation_update'
-  | 'account_update';
+  | 'account_update'
+  | 'bank_action';
 
 export type AssistantActionStatus = 'pending' | 'confirmed' | 'cancelled' | 'expired';
 

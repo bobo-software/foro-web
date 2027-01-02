@@ -72,8 +72,9 @@ class PublicSessionApiClient {
 
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
     const url = `${this.apiUrl}${endpoint}`;
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...((options.headers as Record<string, string>) || {}),
     };
     const token = this.getToken();
@@ -83,7 +84,11 @@ class PublicSessionApiClient {
 
     let body: BodyInit | undefined;
     if (options.body) {
-      body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+      body = isFormData
+        ? (options.body as unknown as FormData)
+        : typeof options.body === 'string'
+          ? options.body
+          : JSON.stringify(options.body);
     }
 
     let response: Response;
@@ -108,6 +113,10 @@ class PublicSessionApiClient {
 
   post<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { method: 'POST', body: body as BodyInit | undefined });
+  }
+
+  postFormData<T>(endpoint: string, form: FormData): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, { method: 'POST', body: form as unknown as BodyInit });
   }
 }
 

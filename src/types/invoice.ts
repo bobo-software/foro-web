@@ -2,7 +2,9 @@
  * Invoice Types
  */
 
-export type InvoiceDocumentKind = 'invoice' | 'credit_note';
+import type { TaxCode } from './taxCodes';
+
+export type InvoiceDocumentKind = 'invoice' | 'credit_note' | 'proforma';
 
 export interface Invoice {
   id?: number;
@@ -13,6 +15,8 @@ export interface Invoice {
   document_kind?: InvoiceDocumentKind;
   /** Source invoice when this row is a credit note. */
   credited_invoice_id?: number | null;
+  /** On a pro forma row: the tax invoice created from it. */
+  converted_invoice_id?: number | null;
   invoice_number: string;
   customer_name: string;
   customer_email?: string;
@@ -27,10 +31,12 @@ export interface Invoice {
   status: InvoiceStatus;
   subtotal: number;
   tax_rate?: number;
+  tax_code?: TaxCode;
   tax_amount?: number;
   discount_percent?: number;
   total: number;
   currency?: string;
+  exchange_rate?: number;
   notes?: string;
   created_at?: string;
   updated_at?: string;
@@ -38,7 +44,7 @@ export interface Invoice {
   deleted_at?: string | null;
 }
 
-export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
+export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled' | 'converted';
 
 export interface InvoiceItem {
   id?: number;
@@ -73,10 +79,12 @@ export interface CreateInvoiceDto {
   status: InvoiceStatus;
   subtotal: number;
   tax_rate?: number;
+  tax_code?: TaxCode;
   tax_amount?: number;
   discount_percent?: number;
   total: number;
   currency?: string;
+  exchange_rate?: number;
   notes?: string;
   items?: Omit<InvoiceItem, 'id' | 'invoice_id'>[];
 }
@@ -90,4 +98,5 @@ export interface MarkInvoicePaidDto {
   date: string;
   payment_method?: string;
   reference?: string;
+  exchange_rate?: number;
 }

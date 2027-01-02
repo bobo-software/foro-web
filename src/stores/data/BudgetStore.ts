@@ -48,7 +48,10 @@ interface BudgetState {
   fetchBudgets: () => Promise<void>;
   fetchCategories: () => Promise<void>;
   fetchFull: (id: number) => Promise<BudgetFull>;
-  fetchVariance: (id: number, options: { mode: 'annual' | 'ytd'; asOf?: string }) => Promise<void>;
+  fetchVariance: (
+    id: number,
+    options: { mode: 'annual' | 'ytd'; asOf?: string; basis?: 'documents' | 'ledger' },
+  ) => Promise<void>;
   createBudget: (input: Omit<CreateBudgetInput, 'businessId'>) => Promise<Budget>;
   updateBudget: (id: number, input: UpdateBudgetInput) => Promise<Budget>;
   deleteBudget: (id: number) => Promise<void>;

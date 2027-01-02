@@ -194,17 +194,12 @@ export function LineItemsEditor({
                             </div>
                             <input
                               type="number"
-                              min={row.unit_type === 'hrs' ? 0.01 : 1}
-                              step={row.unit_type === 'hrs' ? '0.01' : '1'}
+                              min={1}
+                              step="1"
                               value={row.quantity === 0 ? '' : row.quantity}
                               onChange={(e) => {
                                 const raw = e.target.value;
-                                if (row.unit_type === 'hrs') {
-                                  const n = parseFloat(raw);
-                                  updateLine(row.id, { quantity: Number.isFinite(n) ? n : 0 });
-                                } else {
-                                  updateLine(row.id, { quantity: parseInt(raw, 10) || 0 });
-                                }
+                                updateLine(row.id, { quantity: parseInt(raw, 10) || 0 });
                               }}
                               onKeyDown={handleLineKeyDown(row.id)}
                               className={`${inputClass} flex-1 min-w-0`}

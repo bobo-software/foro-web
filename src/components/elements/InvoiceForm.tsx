@@ -17,8 +17,10 @@ import { logger } from '../../utils/logger';
 import { InvoiceHeaderFields } from './InvoiceHeaderFields';
 import { InvoiceBillableTimeSummary } from './InvoiceBillableTimeSummary';
 import AppLabeledAreaInput from '../forms/AppLabledAreaInput';
+import AppLabeledSelectInput from '../forms/AppLabledSelectInput';
 import AppLabledAutocomplete from '../forms/AppLabledAutocomplete';
 import AppInputLabeled from '../forms/AppLabledInput';
+import { TAX_CODE_OPTIONS, type TaxCode } from '../../types/taxCodes';
 import { formatCurrency } from '../../utils/currency';
 import LineItemsEditor, { type LineRow, lineTotal } from '../documents/LineItemsEditor';
 import { computeBaselineQuantities, computeStockAvailability, hasInsufficientStock, formatInsufficientStockMessage } from '../../utils/stockAvailability';
@@ -30,6 +32,8 @@ interface InvoiceFormProps {
   creditFromInvoiceId?: number;
   /** New credit note without copying lines from an invoice (`?credit_note=1`). */
   standaloneCreditNote?: boolean;
+  /** New pro forma invoice (`?proforma=1`, UPCOMING-3). */
+  standaloneProforma?: boolean;
   initialCompanyId?: number;
   initialProjectId?: number;
   onSuccess?: (createdId?: number, mode?: 'full' | 'draft') => void;
@@ -40,6 +44,7 @@ export function InvoiceForm({
   invoiceId,
   creditFromInvoiceId,
   standaloneCreditNote,
+  standaloneProforma,
   initialCompanyId,
   initialProjectId,
   onSuccess,
@@ -79,7 +84,7 @@ export function InvoiceForm({
   const [formData, setFormData] = useState<CreateInvoiceDto>({
     company_id: undefined,
     project_id: undefined,
-    document_kind: 'invoice',
+    document_kind: standaloneProforma ? 'proforma' : 'invoice',
     credited_invoice_id: undefined,
     invoice_number: '',
     customer_name: '',
@@ -95,9 +100,11 @@ export function InvoiceForm({
     status: 'draft',
     subtotal: 0,
     tax_rate: 0,
+    tax_code: 'standard',
     tax_amount: 0,
     total: 0,
     currency: 'ZAR',
+    exchange_rate: undefined,
     notes: '',
   });
 
@@ -177,7 +184,7 @@ export function InvoiceForm({
   }, [creditFromInvoiceId, invoiceId, initialProjectId, projects, initialProjectApplied]);
 
   useEffect(() => {
-    if (invoiceId || creditFromInvoiceId || standaloneCreditNote) return;
+    if (invoiceId || creditFromInvoiceId || standaloneCreditNote || standaloneProforma) return;
     useInvoiceStore
       .getState()
       .peekNextInvoiceNumber()
@@ -185,7 +192,24 @@ export function InvoiceForm({
         setFormData((prev) => ({ ...prev, invoice_number: num }));
       })
       .catch((err: unknown) => logger.error('Failed to peek next invoice number:', err));
-  }, [invoiceId, creditFromInvoiceId, standaloneCreditNote]);
+  }, [invoiceId, creditFromInvoiceId, standaloneCreditNote, standaloneProforma]);
+
+  useEffect(() => {
+    if (!standaloneProforma || invoiceId) return;
+    void useInvoiceStore
+      .getState()
+      .peekNextProformaNumber()
+      .then((num) => {
+        setFormData((prev) => ({
+          ...prev,
+          document_kind: 'proforma',
+          credited_invoice_id: undefined,
+          invoice_number: num,
+          status: 'draft',
+        }));
+      })
+      .catch((err: unknown) => logger.error('Failed to peek next pro forma number:', err));
+  }, [standaloneProforma, invoiceId]);
 
   useEffect(() => {
     if (!standaloneCreditNote || invoiceId) return;
@@ -249,9 +273,11 @@ export function InvoiceForm({
           status: 'draft',
           subtotal: src.subtotal,
           tax_rate: src.tax_rate || 0,
+          tax_code: src.tax_code || 'standard',
           tax_amount: src.tax_amount || 0,
           total: src.total,
           currency: src.currency || 'ZAR',
+          exchange_rate: src.exchange_rate,
           notes: src.notes || '',
         });
         setSelectedCompany(matchedCompany);
@@ -338,9 +364,11 @@ export function InvoiceForm({
           status: invoice.status,
           subtotal: invoice.subtotal,
           tax_rate: invoice.tax_rate || 0,
+          tax_code: invoice.tax_code || 'standard',
           tax_amount: invoice.tax_amount || 0,
           total: invoice.total,
           currency: invoice.currency || 'ZAR',
+          exchange_rate: invoice.exchange_rate,
           notes: invoice.notes || '',
         });
         setSelectedCompany(matchedCompany);
@@ -386,7 +414,9 @@ export function InvoiceForm({
     const linesSubtotal = lineRows.reduce((sum, row) => sum + lineTotal(row), 0);
     const discountAmount = (linesSubtotal * globalDiscountPercent) / 100;
     const subtotalAfterDiscount = linesSubtotal - discountAmount;
-    const taxRate = taxEnabled ? formData.tax_rate ?? 0 : 0;
+    const taxRate = taxEnabled && (formData.tax_code ?? 'standard') === 'standard'
+      ? formData.tax_rate ?? 0
+      : 0;
     const taxAmount = (subtotalAfterDiscount * taxRate) / 100;
     const total = subtotalAfterDiscount + taxAmount;
     return { linesSubtotal, discountAmount, subtotalAfterDiscount, taxAmount, total };
@@ -395,10 +425,10 @@ export function InvoiceForm({
   // Keep tax_rate at 0 while the business has tax disabled, so a hidden/stale rate
   // (e.g. loaded from an older invoice, or the default) never resurfaces on save.
   useEffect(() => {
-    if (!taxEnabled && formData.tax_rate) {
-      setFormData((prev) => ({ ...prev, tax_rate: 0 }));
+    if (!taxEnabled && (formData.tax_rate || formData.tax_code === 'standard')) {
+      setFormData((prev) => ({ ...prev, tax_rate: 0, tax_code: 'out_of_scope' }));
     }
-  }, [taxEnabled, formData.tax_rate]);
+  }, [taxEnabled, formData.tax_rate, formData.tax_code]);
 
   const billableRollupKey = useMemo(() => {
     const projectId = formData.project_id;
@@ -597,11 +627,13 @@ export function InvoiceForm({
   const saveInvoice = async (mode: 'full' | 'draft') => {
     setError(null);
     const isDraft = mode === 'draft';
-    if (!formData.invoice_number || !formData.customer_name) {
+    if ((invoiceId && !formData.invoice_number) || !formData.customer_name) {
       setError(
         isDraft
           ? 'Company is required to save a draft'
-          : 'Invoice number and company are required'
+          : invoiceId
+            ? 'Invoice number and company are required'
+            : 'Company is required'
       );
       return;
     }
@@ -617,7 +649,8 @@ export function InvoiceForm({
       }
     }
     const businessId = useBusinessStore.getState().currentBusiness?.id;
-    const isNewInvoice = !invoiceId && (formData.document_kind ?? 'invoice') !== 'credit_note';
+    const isNewInvoice =
+      !invoiceId && (formData.document_kind ?? 'invoice') === 'invoice';
     if (!isDraft && isNewInvoice && limits.invoices != null && businessId != null) {
       const monthPrefix = new Date().toISOString().slice(0, 7);
       try {
@@ -646,9 +679,13 @@ export function InvoiceForm({
         total: lineTotal(r),
         item_id: r.itemId,
       }));
+    const isProformaDoc = formData.document_kind === 'proforma';
     const payload: CreateInvoiceDto = {
       ...formData,
-      status: isDraft ? 'draft' : formData.status,
+      // New documents ignore any client preview — the server allocates the number (FORO-14).
+      invoice_number: invoiceId ? formData.invoice_number : '',
+      // Pro formas always start and stay drafts until send/convert (UPCOMING-3).
+      status: isProformaDoc ? 'draft' : isDraft ? 'draft' : formData.status,
       document_kind: formData.document_kind ?? 'invoice',
       credited_invoice_id:
         formData.document_kind === 'credit_note' ? formData.credited_invoice_id ?? null : null,
@@ -696,6 +733,7 @@ export function InvoiceForm({
   const groupClass = 'flex flex-col';
 
   const isCreditNote = formData.document_kind === 'credit_note';
+  const isProforma = formData.document_kind === 'proforma';
 
   if (loading && invoiceId) {
     return (
@@ -751,10 +789,14 @@ export function InvoiceForm({
           {invoiceId
             ? isCreditNote
               ? 'Edit Credit Note'
-              : 'Edit Invoice'
+              : isProforma
+                ? 'Edit Pro Forma Invoice'
+                : 'Edit Invoice'
             : isCreditNote
               ? 'Create Credit Note'
-              : 'Create Invoice'}
+              : isProforma
+                ? 'Create Pro Forma Invoice'
+                : 'Create Invoice'}
         </h2>
       </div>
       {(error || creditPrefillError) && (
@@ -768,6 +810,8 @@ export function InvoiceForm({
       >
         <InvoiceHeaderFields
           isCreditNote={isCreditNote}
+          isProforma={isProforma}
+          numberReadOnly={!invoiceId}
           formData={formData}
           onChange={handleChange}
         />
@@ -878,6 +922,21 @@ export function InvoiceForm({
               onChange={(e) => setGlobalDiscountPercent(parseFloat(e.target.value) || 0)}
             />
             {taxEnabled && (
+              <AppLabeledSelectInput
+                label="VAT code"
+                value={formData.tax_code ?? 'standard'}
+                options={TAX_CODE_OPTIONS}
+                onChange={(e) => {
+                  const code = e.target.value as TaxCode;
+                  setFormData((prev) => ({
+                    ...prev,
+                    tax_code: code,
+                    tax_rate: code === 'standard' ? prev.tax_rate || 15 : 0,
+                  }));
+                }}
+              />
+            )}
+            {taxEnabled && (formData.tax_code ?? 'standard') === 'standard' && (
               <AppInputLabeled
                 label="Tax %"
                 type="number"

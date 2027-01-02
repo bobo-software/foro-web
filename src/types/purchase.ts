@@ -1,3 +1,5 @@
+import type { TaxCode } from './taxCodes';
+
 export type PurchaseOrderStatus = 'draft' | 'sent' | 'received' | 'cancelled';
 export type BillStatus = 'unpaid' | 'partially_paid' | 'paid' | 'cancelled';
 export type PurchaseOrderApprovalStatus = 'not_required' | 'pending' | 'approved';
@@ -71,12 +73,21 @@ export interface Bill {
   due_date?: string;
   subtotal: number;
   tax_rate?: number;
+  tax_code?: TaxCode;
   tax_amount?: number;
   total: number;
   currency?: string;
   notes?: string;
+  /** Optional GL expense account (chart_of_accounts) for the P&L posting. */
+  ledger_account_id?: number | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface BillAccountLine {
+  ledger_account_id: number;
+  amount: number;
+  description?: string;
 }
 
 export interface BillPayment {
@@ -105,14 +116,20 @@ export interface CreateBillPaymentDto {
 export interface RecordExpenseDto {
   business_id: number;
   supplier_id: number;
+  supplier_item_id?: number;
   amount: number;
   date: string;
   currency?: string;
+  tax_code?: TaxCode;
   payment_method?: string;
   reference?: string;
   notes?: string;
   recurrence_interval?: 'weekly' | 'monthly' | 'yearly' | null;
   next_expected_payment_date?: string | null;
+  /** Optional GL expense account for a single-account bill. */
+  ledger_account_id?: number | null;
+  /** Optional net (ex-VAT) splits across expense accounts. */
+  lines?: BillAccountLine[];
 }
 
 export interface RecordExpenseResult {

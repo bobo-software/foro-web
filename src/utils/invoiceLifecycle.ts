@@ -12,6 +12,10 @@ function storedStatus(status: string | undefined): InvoiceStatus {
   return (status as InvoiceStatus) || 'draft';
 }
 
+function isProformaKind(documentKind: string | null | undefined): boolean {
+  return documentKind === 'proforma';
+}
+
 /** The status shown in the UI/API: stored sent + past due becomes overdue. */
 export function effectiveInvoiceStatus(
   invoice: InvoiceStatusFields,
@@ -21,6 +25,7 @@ export function effectiveInvoiceStatus(
   if (
     status === 'sent' &&
     invoice.document_kind !== 'credit_note' &&
+    !isProformaKind(invoice.document_kind) &&
     invoice.due_date &&
     invoice.due_date.slice(0, 10) < today
   ) {
@@ -35,6 +40,7 @@ export function withEffectiveInvoiceStatus(invoice: Invoice, today = localDateIS
 
 export function canSendInvoice(invoice: InvoiceStatusFields): boolean {
   const status = effectiveInvoiceStatus(invoice);
+  if (isProformaKind(invoice.document_kind)) return status === 'draft' || status === 'sent';
   return status === 'draft' || status === 'sent' || status === 'overdue';
 }
 
@@ -45,5 +51,9 @@ export function canCancelInvoice(invoice: InvoiceStatusFields): boolean {
 
 export function canMarkInvoicePaid(invoice: InvoiceStatusFields): boolean {
   const status = effectiveInvoiceStatus(invoice);
-  return invoice.document_kind !== 'credit_note' && (status === 'sent' || status === 'overdue');
+  return (
+    invoice.document_kind !== 'credit_note' &&
+    !isProformaKind(invoice.document_kind) &&
+    (status === 'sent' || status === 'overdue')
+  );
 }

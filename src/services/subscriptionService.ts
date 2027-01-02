@@ -23,6 +23,10 @@ interface ApiRow {
   amount: string | null;
   currency: string | null;
   currentPeriodEnd: string | null;
+  trialStartedAt?: string | null;
+  trialEndsAt?: string | null;
+  trialFallbackTier?: string | null;
+  trialCodeId?: number | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -42,6 +46,10 @@ function fromApi(row: ApiRow): BusinessSubscription {
     amount: row.amount != null ? Number(row.amount) : null,
     currency: row.currency ?? undefined,
     current_period_end: row.currentPeriodEnd,
+    trial_started_at: row.trialStartedAt ?? null,
+    trial_ends_at: row.trialEndsAt ?? null,
+    trial_fallback_tier: (row.trialFallbackTier as BusinessSubscription['trial_fallback_tier']) ?? null,
+    trial_code_id: row.trialCodeId ?? null,
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
   };
@@ -110,6 +118,15 @@ export class SubscriptionService {
   static async verifyTransaction(transactionId: string): Promise<BusinessSubscription | null> {
     const response = await foroApiClient.get<ApiRow | null>(`/api/v1/payments/transaction/${transactionId}`);
     return response.data ? fromApi(response.data) : null;
+  }
+
+  /** Redeems an admin-issued promo code and returns the updated subscription row. */
+  static async redeemPromoCode(businessId: number, promoCode: string): Promise<BusinessSubscription> {
+    const response = await foroApiClient.post<{ subscription: ApiRow }>(
+      '/api/v1/subscriptions/redeem-code',
+      { businessId, promoCode }
+    );
+    return fromApi(response.data.subscription);
   }
 
   static async cancel(businessId: number): Promise<BusinessSubscription> {

@@ -117,6 +117,7 @@ export function CompanyStatementsTab({ company, projects = [], selectedProjectId
         invoiceId?: number;
       }> = [];
       for (const inv of invList) {
+        if (inv.document_kind === 'proforma') continue;
         const d = inv.issue_date?.split('T')[0] ?? inv.issue_date ?? '';
         if (filterByDate(d)) {
           const isCn = isCreditNoteInvoice(inv);

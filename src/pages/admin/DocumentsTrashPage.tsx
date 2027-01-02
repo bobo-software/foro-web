@@ -4,12 +4,12 @@ import { AppDataTable, type AppDataTableColumn } from '@/components/elements/App
 import InvoiceService from '@/services/invoiceService';
 import QuotationService from '@/services/quotationService';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
-import { isCreditNoteInvoice } from '@/utils/invoiceLedger';
+import { isCreditNoteInvoice, isProformaInvoice } from '@/utils/invoiceLedger';
 import { formatTrashPurgeDate } from '@/utils/salesTrash';
 import type { Invoice } from '@/types/invoice';
 import type { Quotation } from '@/types/quotation';
 
-type TrashKind = 'invoice' | 'credit_note' | 'quotation';
+type TrashKind = 'invoice' | 'credit_note' | 'proforma' | 'quotation';
 
 interface TrashRow {
   key: string;
@@ -23,13 +23,18 @@ interface TrashRow {
 
 function kindLabel(kind: TrashKind): string {
   if (kind === 'credit_note') return 'Credit note';
+  if (kind === 'proforma') return 'Pro forma invoice';
   if (kind === 'quotation') return 'Quotation';
   return 'Invoice';
 }
 
 function toInvoiceRow(inv: Invoice): TrashRow | null {
   if (inv.id == null || !inv.deleted_at) return null;
-  const kind: TrashKind = isCreditNoteInvoice(inv) ? 'credit_note' : 'invoice';
+  const kind: TrashKind = isProformaInvoice(inv)
+    ? 'proforma'
+    : isCreditNoteInvoice(inv)
+      ? 'credit_note'
+      : 'invoice';
   return {
     key: `invoice-${inv.id}`,
     kind,
@@ -66,7 +71,11 @@ export function DocumentsTrashPage() {
     setLoading(true);
     setError(null);
     try {
-      const where = businessId != null ? { business_id: businessId } : undefined;
+      // Include pro forma invoices in the trash listing (API defaults to tax documents only).
+      const where =
+        businessId != null
+          ? { business_id: businessId, document_kind: 'all' }
+          : { document_kind: 'all' };
       const [invoices, quotations] = await Promise.all([
         InvoiceService.findAll({ where, trashed: true, orderBy: 'updated_at', orderDirection: 'DESC' }),
         QuotationService.findAll({ where, trashed: true, orderBy: 'updated_at', orderDirection: 'DESC' }),

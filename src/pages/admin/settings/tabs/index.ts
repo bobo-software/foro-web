@@ -5,3 +5,4 @@ export { DocumentSettingsTab } from './DocumentSettingsTab';
 export { TeamSettingsTab } from './TeamSettingsTab';
 export { ConnectionsSettingsTab } from './ConnectionsSettingsTab';
 export { StatementsSettingsTab } from './StatementsSettingsTab';
+export { AuditTrailTab } from './AuditTrailTab';

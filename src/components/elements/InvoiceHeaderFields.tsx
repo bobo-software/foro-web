@@ -32,19 +32,30 @@ const CREDIT_NOTE_STATUS_OPTIONS = [
 
 interface InvoiceHeaderFieldsProps {
   isCreditNote: boolean;
-  formData: Pick<CreateInvoiceDto, 'invoice_number' | 'order_number' | 'currency' | 'issue_date' | 'due_date' | 'status' | 'terms' | 'delivery_conditions'>;
+  isProforma?: boolean;
+  /** New documents get their number from the server on save (FORO-14). */
+  numberReadOnly?: boolean;
+  formData: Pick<CreateInvoiceDto, 'invoice_number' | 'order_number' | 'currency' | 'exchange_rate' | 'issue_date' | 'due_date' | 'status' | 'terms' | 'delivery_conditions'>;
   onChange: (field: keyof CreateInvoiceDto, value: unknown) => void;
 }
 
-export function InvoiceHeaderFields({ isCreditNote, formData, onChange }: InvoiceHeaderFieldsProps) {
+export function InvoiceHeaderFields({
+  isCreditNote,
+  isProforma = false,
+  numberReadOnly = false,
+  formData,
+  onChange,
+}: InvoiceHeaderFieldsProps) {
   return (
     <div className="grid grid-cols-1 gap-x-4 gap-y-2 mb-2 md:grid-cols-4">
       <AppInputLabeled
-        label={isCreditNote ? 'Credit note #' : 'Invoice #'}
+        label={isCreditNote ? 'Credit note #' : isProforma ? 'Pro forma #' : 'Invoice #'}
         type="text"
         value={formData.invoice_number}
         onChange={(e) => onChange('invoice_number', e.target.value)}
-        required
+        placeholder={numberReadOnly ? 'Assigned on save' : undefined}
+        disabled={numberReadOnly}
+        required={!numberReadOnly}
       />
       <AppInputLabeled
         label="Order #"
@@ -60,6 +71,17 @@ export function InvoiceHeaderFields({ isCreditNote, formData, onChange }: Invoic
         options={SUPPORTED_CURRENCIES}
       />
       <AppInputLabeled
+        label="FX rate to base (optional)"
+        type="number"
+        min={0.00000001}
+        step={0.00000001}
+        value={formData.exchange_rate != null ? String(formData.exchange_rate) : ''}
+        onChange={(e) =>
+          onChange('exchange_rate', e.target.value ? parseFloat(e.target.value) : undefined)
+        }
+        placeholder="Auto from FX rates"
+      />
+      <AppInputLabeled
         label="Issue Date"
         type="date"
         value={formData.issue_date}
@@ -67,18 +89,20 @@ export function InvoiceHeaderFields({ isCreditNote, formData, onChange }: Invoic
         required
       />
       <AppInputLabeled
-        label="Due Date"
+        label={isProforma ? 'Valid until' : 'Due Date'}
         type="date"
         value={formData.due_date}
         onChange={(e) => onChange('due_date', e.target.value)}
         required
       />
-      <AppLabeledSelectInput
-        label="Status"
-        value={formData.status}
-        onChange={(e) => onChange('status', e.target.value)}
-        options={isCreditNote ? CREDIT_NOTE_STATUS_OPTIONS : INVOICE_STATUS_OPTIONS}
-      />
+      {!isProforma && (
+        <AppLabeledSelectInput
+          label="Status"
+          value={formData.status}
+          onChange={(e) => onChange('status', e.target.value)}
+          options={isCreditNote ? CREDIT_NOTE_STATUS_OPTIONS : INVOICE_STATUS_OPTIONS}
+        />
+      )}
       <AppLabeledSelectInput
         label="Terms"
         value={formData.terms || ''}

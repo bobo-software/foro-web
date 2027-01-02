@@ -7,6 +7,7 @@ import { PageTabs } from '@/components/elements/PageTabs';
 import { TableCount, TableCreateButton, TableFilterSelect, TableSearchInput, TableToolbarEnd, TableToolbarStart, matchesSearch } from '@/components/elements/AppTableToolbar';
 import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
+import AppLabeledCheckbox from '@/components/forms/AppLabeledCheckbox';
 import { useBillStore } from '@/stores/data/BillStore';
 import { useBusinessStore } from '@/stores/data/BusinessStore';
 import { useCompanyStore } from '@/stores/data/CompanyStore';
@@ -15,11 +16,16 @@ import { useAccountStore } from '@/stores/data/AccountStore';
 import { useSupplierStore } from '@/stores/data/SupplierStore';
 import StorageService from '@/services/storageService';
 import { BillPaymentService } from '@/services/billService';
+import SupplierItemService from '@/services/supplierItemService';
+import { DocumentAttachments } from '@/components/elements/DocumentAttachments';
+import { AppModal } from '@/components/modals/AppModal';
+import { useCanManagePayroll } from '@/hooks/useBusinessRole';
 import type { Expense } from '@/types/expense';
 import { EXPENSE_CATEGORY_OPTIONS } from '@/types/expense';
+import { ReceiptCapturesPanel } from './ReceiptCapturesPanel';
 import { PAYMENT_METHODS } from '@/types/payment';
 import type { Bill } from '@/types/purchase';
-import type { Supplier } from '@/types/supplier';
+import type { SupplierItem, SupplierRecurrenceInterval } from '@/types/supplier';
 import { formatCurrency } from '@/utils/currency';
 import { localDateISO } from '@/utils/localDateISO';
 import { formatCalendarDate, RECURRENCE_INTERVAL_OPTIONS } from '@/utils/recurrence';
@@ -47,6 +53,18 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'paid', label: 'Paid' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
+
+interface UpcomingPaymentRow {
+  key: string;
+  supplierId: number;
+  supplierName: string;
+  itemId?: number;
+  itemName: string | null;
+  nextDate: string;
+  amount: number | null;
+  currency?: string;
+  recurrence: SupplierRecurrenceInterval | null;
+}
 
 interface UnifiedExpenseRow {
   kind: 'expense' | 'bill';
@@ -76,6 +94,7 @@ function ExpensesListContent() {
   const fetchCompanies = useCompanyStore((s) => s.fetchCompanies);
   const suppliers = useSupplierStore((s) => s.suppliers);
   const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers);
+  const [subscriptionItems, setSubscriptionItems] = useState<SupplierItem[]>([]);
   const bills = useBillStore((s) => s.bills);
   const billsLoading = useBillStore((s) => s.loading);
   const billsError = useBillStore((s) => s.error);
@@ -87,12 +106,15 @@ function ExpensesListContent() {
   const fetchExpenses = useExpenseStore((s) => s.fetchExpenses);
   const accounts = useAccountStore((s) => s.accounts);
   const fetchAccounts = useAccountStore((s) => s.fetchAccounts);
+  const { canManage: canManageAttachments } = useCanManagePayroll(businessId);
 
   const [paying, setPaying] = useState<Bill | null>(null);
+  const [filesBill, setFilesBill] = useState<Bill | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [reference, setReference] = useState('');
   const [method, setMethod] = useState('eft');
+  const [emailRemittance, setEmailRemittance] = useState(false);
   const [saving, setSaving] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -111,6 +133,24 @@ function ExpensesListContent() {
     void fetchBills();
     void fetchExpenses('all');
   }, [fetchBills, fetchExpenses, businessId]);
+
+  useEffect(() => {
+    if (businessId == null) {
+      setSubscriptionItems([]);
+      return;
+    }
+    let cancelled = false;
+    SupplierItemService.findAll({ limit: 500 })
+      .then((rows) => {
+        if (!cancelled) setSubscriptionItems(rows.filter((item) => item.is_subscription));
+      })
+      .catch(() => {
+        if (!cancelled) setSubscriptionItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId]);
 
   useEffect(() => {
     if (businessId == null) return;
@@ -186,6 +226,7 @@ function ExpensesListContent() {
     setDate(new Date().toISOString().slice(0, 10));
     setReference('');
     setMethod('eft');
+    setEmailRemittance(false);
   };
 
   const submitPayment = async (e: React.FormEvent) => {
@@ -198,7 +239,7 @@ function ExpensesListContent() {
     }
     setSaving(true);
     try {
-      await recordPayment({
+      const payment = await recordPayment({
         bill_id: paying.id,
         business_id: businessId,
         amount: value,
@@ -207,7 +248,20 @@ function ExpensesListContent() {
         reference: reference.trim() || undefined,
         payment_method: method,
       });
-      toast.success('Payment recorded');
+      if (emailRemittance && payment.id != null) {
+        try {
+          const sent = await BillPaymentService.sendRemittance(payment.id);
+          toast.success(`Payment recorded — remittance advice sent to ${sent.to}`);
+        } catch (remitErr) {
+          toast.error(
+            `Payment recorded, but remittance email failed: ${
+              remitErr instanceof Error ? remitErr.message : 'unknown error'
+            }`,
+          );
+        }
+      } else {
+        toast.success('Payment recorded');
+      }
       setPaying(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to record payment');
@@ -423,14 +477,27 @@ function ExpensesListContent() {
             >
               Edit
             </button>
-          ) : row.bill && row.status !== 'paid' && row.status !== 'cancelled' ? (
-            <button
-              type="button"
-              className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
-              onClick={() => openPay(row.bill!)}
-            >
-              Record payment
-            </button>
+          ) : row.bill ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {row.bill.id != null && (
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100"
+                  onClick={() => setFilesBill(row.bill!)}
+                >
+                  Files
+                </button>
+              )}
+              {row.status !== 'paid' && row.status !== 'cancelled' && (
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                  onClick={() => openPay(row.bill!)}
+                >
+                  Record payment
+                </button>
+              )}
+            </div>
           ) : null,
       },
     ],
@@ -438,29 +505,78 @@ function ExpensesListContent() {
   );
 
   const today = localDateISO();
-  const upcoming = useMemo(
-    () =>
-      suppliers
-        .filter((s) => Boolean(s.next_expected_payment_date))
-        .sort((a, b) =>
-          (a.next_expected_payment_date ?? '').localeCompare(b.next_expected_payment_date ?? ''),
-        ),
-    [suppliers],
-  );
+  const upcoming = useMemo<UpcomingPaymentRow[]>(() => {
+    const supplierIds = new Set(suppliers.map((s) => s.id).filter((id): id is number => id != null));
+    const itemsBySupplier = new Map<number, SupplierItem[]>();
+    for (const item of subscriptionItems) {
+      if (!supplierIds.has(item.supplier_id)) continue;
+      const list = itemsBySupplier.get(item.supplier_id) ?? [];
+      list.push(item);
+      itemsBySupplier.set(item.supplier_id, list);
+    }
+    const rows: UpcomingPaymentRow[] = [];
+    for (const supplier of suppliers) {
+      if (supplier.id == null) continue;
+      const items = itemsBySupplier.get(supplier.id);
+      if (items && items.length > 0) {
+        for (const item of items) {
+          rows.push({
+            key: `item-${item.id}`,
+            supplierId: supplier.id,
+            supplierName: supplier.name,
+            itemId: item.id,
+            itemName: item.name,
+            nextDate: item.next_expected_payment_date ?? '',
+            amount: item.cost_price,
+            currency: item.currency ?? supplier.currency,
+            recurrence: item.recurrence_interval ?? null,
+          });
+        }
+      } else if (supplier.next_expected_payment_date) {
+        rows.push({
+          key: `supplier-${supplier.id}`,
+          supplierId: supplier.id,
+          supplierName: supplier.name,
+          itemName: null,
+          nextDate: supplier.next_expected_payment_date,
+          amount: supplier.expected_amount ?? null,
+          currency: supplier.currency,
+          recurrence: supplier.recurrence_interval ?? null,
+        });
+      }
+    }
+    return rows.sort(
+      (a, b) =>
+        (a.nextDate || '9999-12-31').localeCompare(b.nextDate || '9999-12-31') ||
+        a.supplierName.localeCompare(b.supplierName) ||
+        (a.itemName ?? '').localeCompare(b.itemName ?? ''),
+    );
+  }, [suppliers, subscriptionItems]);
 
-  const upcomingColumns = useMemo<AppDataTableColumn<Supplier>[]>(
+  const upcomingColumns = useMemo<AppDataTableColumn<UpcomingPaymentRow>[]>(
     () => [
       {
-        id: 'name',
+        id: 'supplier',
         header: 'Supplier',
         cellClassName: 'font-medium text-slate-800 dark:text-slate-100',
-        render: (row) => row.name,
+        render: (row) => row.supplierName,
+      },
+      {
+        id: 'item',
+        header: 'Item',
+        cellClassName: 'text-slate-600 dark:text-slate-300',
+        render: (row) =>
+          row.itemName ? (
+            <span>{row.itemName}</span>
+          ) : (
+            <span className="text-slate-400 dark:text-slate-500">Supplier schedule</span>
+          ),
       },
       {
         id: 'next',
         header: 'Next expected payment',
         render: (row) => {
-          const value = row.next_expected_payment_date;
+          const value = row.nextDate;
           if (!value) return '—';
           const overdue = value < today;
           const dueToday = value === today;
@@ -477,29 +593,32 @@ function ExpensesListContent() {
         header: 'Expected amount',
         align: 'right',
         render: (row) =>
-          row.expected_amount != null ? formatCurrency(row.expected_amount, row.currency) : '—',
+          row.amount != null ? formatCurrency(row.amount, row.currency) : '—',
       },
       {
         id: 'repeats',
         header: 'Repeats',
         render: (row) =>
-          RECURRENCE_INTERVAL_OPTIONS.find((o) => o.value === row.recurrence_interval)?.label ?? '—',
+          RECURRENCE_INTERVAL_OPTIONS.find((o) => o.value === row.recurrence)?.label ?? '—',
       },
       {
         id: 'record',
         header: '',
-        render: (row) =>
-          row.id != null ? (
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/app/finance/expenses/create?type=supplier_bill&supplier_id=${row.id}`)
-              }
-              className="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400"
-            >
-              Add expense
-            </button>
-          ) : null,
+        render: (row) => (
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                `/app/finance/expenses/create?type=supplier_bill&supplier_id=${row.supplierId}${
+                  row.itemId != null ? `&item_id=${row.itemId}` : ''
+                }`,
+              )
+            }
+            className="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400"
+          >
+            Add expense
+          </button>
+        ),
       },
     ],
     [navigate, today],
@@ -515,11 +634,11 @@ function ExpensesListContent() {
           title="Upcoming expected payments"
           columns={upcomingColumns}
           data={upcoming}
-          getRowKey={(row, index) => row.id ?? `upcoming-${index}`}
+          getRowKey={(row) => row.key}
           getRowClassName={(row) =>
-            row.next_expected_payment_date && row.next_expected_payment_date < today
+            row.nextDate && row.nextDate < today
               ? 'bg-red-50/50 dark:bg-red-900/10'
-              : row.next_expected_payment_date === today
+              : row.nextDate === today
                 ? 'bg-amber-50/50 dark:bg-amber-900/10'
                 : ''
           }
@@ -577,6 +696,22 @@ function ExpensesListContent() {
         pageSizeOptions={[10, 20, 50]}
       />
 
+      <AppModal
+        isOpen={filesBill != null}
+        onClose={() => setFilesBill(null)}
+        title={filesBill ? `Attachments — ${filesBill.bill_number}` : 'Attachments'}
+        size="md"
+      >
+        {filesBill?.id != null && businessId != null && (
+          <DocumentAttachments
+            businessId={businessId}
+            entityType="bill"
+            entityId={filesBill.id}
+            canWrite={canManageAttachments}
+          />
+        )}
+      </AppModal>
+
       {paying && (
         <form
           onSubmit={(e) => void submitPayment(e)}
@@ -594,6 +729,13 @@ function ExpensesListContent() {
             onChange={(e) => setMethod(e.target.value)}
           />
           <AppInputLabeled label="Reference" value={reference} onChange={(e) => setReference(e.target.value)} />
+          <AppLabeledCheckbox
+            label="Email remittance advice to supplier"
+            helperText="Uses the supplier's email address and includes this payment and the remaining balance."
+            checked={emailRemittance}
+            onChange={setEmailRemittance}
+            disabled={saving}
+          />
           <div className="flex gap-3">
             <button
               type="submit"
@@ -616,6 +758,7 @@ const EXPENSES_TABS = [
   { label: 'Summary', path: '/app/finance/expenses/summary' },
   { label: 'Expenses', path: '/app/finance/expenses' },
   { label: 'Accounts', path: '/app/finance/expenses/accounts' },
+  { label: 'Receipt captures', path: '/app/finance/expenses/receipts' },
 ] as const;
 
 export function ExpensesPage() {
@@ -624,6 +767,7 @@ export function ExpensesPage() {
   const isSummary = normalizedPath === '/app/finance/expenses/summary';
   const isAccounts = normalizedPath === '/app/finance/expenses/accounts';
   const isAccountsSubpage = normalizedPath.startsWith('/app/finance/expenses/accounts/');
+  const isReceipts = normalizedPath === '/app/finance/expenses/receipts';
 
   if (isAccountsSubpage) {
     return <AccountsPage />;
@@ -640,7 +784,9 @@ export function ExpensesPage() {
           isActive:
             tab.path === '/app/finance/expenses/accounts'
               ? isAccounts
-              : normalizedPath === tab.path,
+              : tab.path === '/app/finance/expenses/receipts'
+                ? isReceipts
+                : normalizedPath === tab.path,
         }))}
       />
 
@@ -648,6 +794,8 @@ export function ExpensesPage() {
         <ExpensesSummaryPage />
       ) : isAccounts ? (
         <AccountsPage />
+      ) : isReceipts ? (
+        <ReceiptCapturesPanel />
       ) : (
         <ExpensesListContent />
       )}

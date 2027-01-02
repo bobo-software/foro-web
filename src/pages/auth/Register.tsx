@@ -18,7 +18,8 @@ export function Register() {
   const returnTo = new URLSearchParams(location.search).get('returnTo') ?? undefined;
   const from = stateFrom ?? returnTo;
 
-  const [name, setName] = useState('');
+  const queryName = new URLSearchParams(location.search).get('name')?.trim() ?? '';
+  const [name, setName] = useState(queryName);
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState(invitedEmail);
   const emailLocked = invitedEmail.length > 0;

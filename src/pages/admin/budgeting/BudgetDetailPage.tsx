@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LuArrowLeft, LuDownload, LuTrash2 } from 'react-icons/lu';
+import { LuArrowLeft, LuDownload, LuEllipsisVertical, LuTrash2 } from 'react-icons/lu';
 import AppPageHeader from '@/components/elements/AppPageHeader';
 import { BudgetTotalsCard } from '@/components/elements/BudgetTotalsCard';
 import { BudgetMonthlySpendBars } from '@/components/elements/BudgetMonthlySpendBars';
@@ -39,7 +39,9 @@ export function BudgetDetailPage() {
 
   const [view, setView] = useState<'monthly' | 'yearly'>('yearly');
   const [mode, setMode] = useState<'ytd' | 'annual'>('ytd');
+  const [basis, setBasis] = useState<'documents' | 'ledger'>('documents');
   const [selectedMonth, setSelectedMonth] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const budgetType = currentBudget
     ? budgetPeriodType(currentBudget.periodStart, currentBudget.periodEnd)
@@ -64,8 +66,9 @@ export function BudgetDetailPage() {
     // The monthly view needs every month; the yearly view honours the YTD/full-year toggle.
     void fetchVariance(budgetId, {
       mode: effectiveView === 'monthly' ? 'annual' : effectiveMode,
+      basis,
     });
-  }, [budgetId, effectiveView, effectiveMode, fetchVariance]);
+  }, [budgetId, effectiveView, effectiveMode, basis, fetchVariance]);
 
   useEffect(() => {
     if (!variance) return;
@@ -112,6 +115,7 @@ export function BudgetDetailPage() {
     await fetchFull(budgetId);
     await fetchVariance(budgetId, {
       mode: effectiveView === 'monthly' ? 'annual' : effectiveMode,
+      basis,
     });
   }
 
@@ -209,67 +213,11 @@ export function BudgetDetailPage() {
         onBackClick={() => navigate('/app/budgeting')}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {!isMonthlyBudget ? (
-              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
-                {(['monthly', 'yearly'] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setView(option)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                      view === option
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {option === 'monthly' ? 'Monthly' : 'Yearly'}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {effectiveView === 'yearly' && !isMonthlyBudget && !budgetInFuture ? (
-              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
-                {(['ytd', 'annual'] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setMode(option)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                      effectiveMode === option
-                        ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
-                        : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {option === 'ytd' ? 'YTD' : 'Full year'}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             <span
               className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(currentBudget.status)}`}
             >
               {BUDGET_STATUS_LABELS[currentBudget.status]}
             </span>
-            {effectiveView === 'monthly' && variance ? (
-              <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                Month
-                <select
-                  value={
-                    variance.months.includes(selectedMonth)
-                      ? selectedMonth
-                      : variance.months[0] ?? ''
-                  }
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] dark:border-slate-600 dark:bg-slate-900"
-                >
-                  {variance.months.map((item) => (
-                    <option key={item} value={item}>
-                      {monthLabel(item)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -286,17 +234,145 @@ export function BudgetDetailPage() {
             >
               Edit
             </Link>
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
-              disabled={saving}
-              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
-            >
-              <LuTrash2 className="h-3.5 w-3.5" /> Delete
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((open) => !open)}
+                className="inline-flex h-[30px] items-center rounded-lg border border-slate-300 px-2 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                <LuEllipsisVertical className="h-4 w-4" />
+              </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={saving}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void handleDelete();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-950/40"
+                  >
+                    <LuTrash2 className="h-3.5 w-3.5" /> Delete budget
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         }
       />
+
+      <div className="flex flex-wrap items-center gap-2" data-testid="budget-view-options">
+        {!isMonthlyBudget ? (
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
+            {(['monthly', 'yearly'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setView(option)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                  view === option
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+              >
+                {option === 'monthly' ? 'Monthly' : 'Yearly'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {effectiveView === 'yearly' && !isMonthlyBudget && !budgetInFuture ? (
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
+            {(['ytd', 'annual'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setMode(option)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                  effectiveMode === option
+                    ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                    : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+              >
+                {option === 'ytd' ? 'YTD' : 'Full year'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-600">
+          {(['documents', 'ledger'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              title={
+                option === 'ledger'
+                  ? 'Actuals from the double-entry ledger (net of VAT; includes posted payroll journals)'
+                  : 'Default: actuals from issued documents and paid payroll'
+              }
+              onClick={() => setBasis(option)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                basis === option
+                  ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                  : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
+            >
+              {option === 'ledger' ? 'Ledger actuals' : 'Document actuals (default)'}
+            </button>
+          ))}
+        </div>
+        {effectiveView === 'monthly' && variance ? (
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+            Month
+            <select
+              value={
+                variance.months.includes(selectedMonth)
+                  ? selectedMonth
+                  : variance.months[0] ?? ''
+              }
+              onChange={(event) => setSelectedMonth(event.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] dark:border-slate-600 dark:bg-slate-900"
+            >
+              {variance.months.map((item) => (
+                <option key={item} value={item}>
+                  {monthLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+
+      {variance ? (
+        <p
+          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
+          data-testid="budget-basis-helper"
+        >
+          {variance.basis === 'ledger' ? (
+            <>
+              <strong>Ledger actuals</strong> come from posted double-entry journal lines, so
+              figures are <strong>net of VAT</strong>. Cost of sales from stock movements maps to
+              its own <strong>Cost of sales</strong> category; paid payroll runs post to
+              <strong> Salaries &amp; wages</strong> and map to the <strong>Payroll</strong> category
+              from the ledger.
+            </>
+          ) : (
+            <>
+              <strong>Document actuals (default)</strong> come from issued invoices (net of credit
+              notes), supplier bills, cash expenses and paid payroll. They use the same VAT basis
+              as the tax module — ex VAT when VAT-registered, otherwise VAT-inclusive — except cash
+              expenses, which are counted <strong>gross of VAT</strong> here. Switch to ledger
+              actuals for VAT-exclusive journal postings and cost of sales.
+            </>
+          )}
+        </p>
+      ) : null}
 
       {loadingVariance && !variance ? (
         <div className="text-sm text-slate-500 dark:text-slate-400">Loading variance…</div>

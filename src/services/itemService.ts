@@ -17,7 +17,9 @@ interface ApiStockItemRow {
   description: string | null;
   unitPrice: string;
   taxRate: string | null;
+  taxCode: string | null;
   quantity: number;
+  reorderLevel: number | null;
   costPrice: string | null;
   itemType: string;
   createdAt: string | null;
@@ -34,7 +36,9 @@ function fromApi(row: ApiStockItemRow): Item {
     unit_price: Number(row.unitPrice),
     cost_price: row.costPrice != null ? Number(row.costPrice) : undefined,
     quantity: row.quantity,
+    reorder_level: row.reorderLevel != null ? Number(row.reorderLevel) : undefined,
     tax_rate: row.taxRate != null ? Number(row.taxRate) : undefined,
+    tax_code: (row.taxCode as Item['tax_code']) ?? undefined,
     item_type: row.itemType as Item['item_type'],
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
@@ -50,7 +54,9 @@ function toApiBody(data: Partial<CreateItemDto>): Record<string, unknown> {
   if (data.unit_price !== undefined) body.unitPrice = data.unit_price;
   if (data.cost_price !== undefined) body.costPrice = data.cost_price;
   if (data.quantity !== undefined) body.quantity = data.quantity;
+  if (data.reorder_level !== undefined) body.reorderLevel = data.reorder_level;
   if (data.tax_rate !== undefined) body.taxRate = data.tax_rate;
+  if (data.tax_code !== undefined) body.taxCode = data.tax_code;
   if (data.item_type !== undefined) body.itemType = data.item_type;
   return body;
 }

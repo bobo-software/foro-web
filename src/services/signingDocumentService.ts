@@ -132,6 +132,20 @@ export class SigningDocumentService {
     return normalize(response.data);
   }
 
+  /** Whether a signed document's signer still has no Foro account (FORO-9). */
+  static async getAccountInviteEligibility(id: number): Promise<boolean> {
+    const response = await foroApiClient.get<{ eligible: boolean }>(`${BASE}/${id}/account-invite`);
+    return Boolean(response.data?.eligible);
+  }
+
+  /** Rotate and email the signer's post-signature account invite. */
+  static async resendAccountInvite(id: number): Promise<{ inviteUrl: string; emailedTo: string }> {
+    const response = await foroApiClient.post<{ inviteUrl: string; emailedTo: string }>(
+      `${BASE}/${id}/account-invite`,
+    );
+    return response.data;
+  }
+
   static async getSignatureUrls(id: number): Promise<SignatureUrls> {
     const response = await foroApiClient.get<{ senderSignatureUrl: string | null; recipientSignatureUrl: string | null }>(
       `${BASE}/${id}/signatures`,

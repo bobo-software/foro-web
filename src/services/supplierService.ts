@@ -1,5 +1,6 @@
 import { foroApiClient } from '../backend';
 import type { Supplier, CreateSupplierDto, SupplierCostType, SupplierRecurrenceInterval } from '../types/supplier';
+import type { SupplierStatement } from '../types/supplierStatement';
 import { isRecurrenceInterval, toCalendarDate } from '../utils/recurrence';
 
 const BASE = '/api/v1/suppliers';
@@ -125,6 +126,19 @@ export class SupplierService {
 
   static async delete(id: number): Promise<void> {
     await foroApiClient.delete(`${BASE}/${id}`);
+  }
+
+  static async getStatement(id: number): Promise<SupplierStatement> {
+    const response = await foroApiClient.get<SupplierStatement>(`${BASE}/${id}/statement`);
+    return response.data;
+  }
+
+  static async sendStatementEmail(id: number): Promise<{ to: string; sentAt: string }> {
+    const response = await foroApiClient.post<{ to: string; sentAt: string }>(
+      `${BASE}/${id}/statement/send`,
+      {},
+    );
+    return response.data;
   }
 }
 

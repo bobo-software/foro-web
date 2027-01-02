@@ -2,6 +2,8 @@
  * Item / Stock types (products)
  */
 
+import type { TaxCode } from './taxCodes';
+
 export type StockItemType = 'single' | 'manufactured';
 
 export interface Item {
@@ -15,7 +17,9 @@ export interface Item {
   /** Cost price per unit (optional, for margin calculation) */
   cost_price?: number;
   quantity?: number;
+  reorder_level?: number;
   tax_rate?: number;
+  tax_code?: TaxCode;
   /** Catalogue kind: plain SKU vs assembly with BOM */
   item_type?: StockItemType;
   created_at?: string;
@@ -30,7 +34,9 @@ export interface CreateItemDto {
   unit_price: number;
   cost_price?: number;
   quantity?: number;
+  reorder_level?: number;
   tax_rate?: number;
+  tax_code?: TaxCode;
   item_type?: StockItemType;
 }
 
@@ -40,6 +46,8 @@ export interface StockItemBomLine {
   parent_item_id: number;
   component_item_id: number;
   quantity_per: number;
+  /** Optional scrap/waste allowance percentage (0-100) added to component requirement. */
+  scrap_percent?: number;
   created_at?: string;
 }
 

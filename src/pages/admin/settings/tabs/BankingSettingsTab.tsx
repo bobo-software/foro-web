@@ -8,6 +8,7 @@ import AppInputLabeled from '@/components/forms/AppLabledInput';
 import AppLabeledSelectInput from '@/components/forms/AppLabledSelectInput';
 import toast from 'react-hot-toast';
 import { bankingDetailsSchema } from '@/validation/schemas';
+import { BankFeedSettingsSection } from './BankFeedSettingsSection';
 
 function getBankingErrorMessage(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : '';
@@ -150,6 +151,7 @@ export function BankingSettingsTab() {
   }
 
   return (
+    <div className="space-y-6">
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-1">
         Banking Details
@@ -252,6 +254,8 @@ export function BankingSettingsTab() {
           </button>
         </div>
       </form>
+    </div>
+    <BankFeedSettingsSection />
     </div>
   );
 }

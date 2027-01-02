@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LuCheck } from 'react-icons/lu';
 import { ThemeToggleButton } from '@/components/elements/ThemeToggleButton';
+import { RECEIVED_DOCUMENT_KINDS } from '@/config/receivedDocumentKinds';
 import type { CompanyInvitePreview, InviteAccepted } from '@/services/companyInviteService';
 
 export const PRIMARY_BUTTON =
@@ -89,18 +90,14 @@ export const RECEIVED_DOCUMENTS_PATH = '/app/documents/received';
 /** Where to land after accepting: the emailed document, else the sender's company page. */
 export function acceptedLandingPath(result: Pick<InviteAccepted, 'linked_company_id' | 'document'>): string {
   if (!result.document) return `/app/companies/${result.linked_company_id}`;
-  const kind =
-    result.document.type === 'signing'
-      ? 'signing-documents'
-      : result.document.type === 'quotation'
-        ? 'quotations'
-        : 'invoices';
-  return `/app/companies/${result.linked_company_id}/received/${kind}/${result.document.id}`;
+  const meta = RECEIVED_DOCUMENT_KINDS[result.document.type];
+  return `/app/companies/${result.linked_company_id}/received/${meta.segment}/${result.document.id}`;
 }
 
 export function documentLabel(document: NonNullable<CompanyInvitePreview['document']>): string {
-  if (document.type === 'signing') return `the signed document "${document.number}"`;
-  return `${document.type === 'quotation' ? 'quotation' : 'invoice'} ${document.number}`;
+  const meta = RECEIVED_DOCUMENT_KINDS[document.type];
+  if (document.type === 'signing') return `the ${meta.labelSingular} "${document.number}"`;
+  return `${meta.labelSingular} ${document.number}`;
 }
 
 export function relationshipLabel(type: CompanyInvitePreview['company_type']): string {

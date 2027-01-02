@@ -17,6 +17,8 @@ export interface StandardDocumentInput {
   totals: TotalsData;
   notes?: string;
   filename: string;
+  /** Optional diagonal watermark text (e.g. pro forma non-tax banner). */
+  watermark?: string;
   /** Override template; defaults to business.document_template */
   templateOverride?: Parameters<typeof getTemplateConfig>[0];
 }
@@ -87,6 +89,13 @@ async function renderStandardDocumentPdf(
 
   renderSignatureSection(doc, y, config);
   renderFooter(doc, config);
+
+  if (input.watermark) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(38);
+    doc.setTextColor(220, 38, 38);
+    doc.text(input.watermark, 105, 165, { align: 'center', angle: 35 });
+  }
 
   return doc;
 }

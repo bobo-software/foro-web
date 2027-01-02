@@ -5,6 +5,7 @@
  */
 
 import { foroApiClient } from '../backend';
+import type { ReceivedDocumentKind, ReceivedDocumentSummary } from '../config/receivedDocumentKinds';
 import type { BankingDetails } from '../types/bankingDetails';
 import type { Business } from '../types/business';
 import type { Invoice, InvoiceItem } from '../types/invoice';
@@ -28,25 +29,7 @@ interface IssuerBranding {
   bankingDetails: BankingDetails | null;
 }
 
-export type ReceivedDocumentKind = 'quotation' | 'invoice' | 'signing';
-
-/** One row of `GET /api/v1/received-documents` — documents from every linked sender. */
-export interface ReceivedDocumentSummary {
-  kind: ReceivedDocumentKind;
-  id: number;
-  number: string;
-  /** Signing documents have a title instead of a number. */
-  title?: string;
-  issueDate: string;
-  /** Invoice due date or quotation valid-until date. */
-  dueDate: string | null;
-  status: string;
-  total: string;
-  currency: string;
-  /** The current business's company row for the sender (`:id` in the per-company routes). */
-  companyId: number;
-  senderName: string;
-}
+export type { ReceivedDocumentKind, ReceivedDocumentSummary } from '../config/receivedDocumentKinds';
 
 /** A signed document a linked business sent the current business (camelCase API row). */
 export interface ReceivedSigningDocumentRow {

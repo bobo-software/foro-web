@@ -1,5 +1,6 @@
 import { foroApiClient } from '../backend';
 import type { SupplierItem, CreateSupplierItemDto } from '../types/supplier';
+import { isRecurrenceInterval, toCalendarDate } from '../utils/recurrence';
 
 const BASE = '/api/v1/supplier-items';
 
@@ -16,6 +17,9 @@ interface ApiSupplierItemRow {
   leadTimeDays: number | null;
   unitType: string | null;
   notes: string | null;
+  isSubscription: boolean | null;
+  recurrenceInterval: string | null;
+  nextExpectedPaymentDate: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -34,6 +38,11 @@ function fromApi(row: ApiSupplierItemRow): SupplierItem {
     lead_time_days: row.leadTimeDays ?? undefined,
     unit_type: (row.unitType as SupplierItem['unit_type']) ?? 'qty',
     notes: row.notes ?? undefined,
+    is_subscription: Boolean(row.isSubscription),
+    recurrence_interval: isRecurrenceInterval(row.recurrenceInterval)
+      ? row.recurrenceInterval
+      : null,
+    next_expected_payment_date: toCalendarDate(row.nextExpectedPaymentDate),
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
   };
@@ -52,6 +61,13 @@ function toApiBody(data: Partial<CreateSupplierItemDto>): Record<string, unknown
   if (data.lead_time_days !== undefined) body.leadTimeDays = data.lead_time_days;
   if (data.unit_type !== undefined) body.unitType = data.unit_type;
   if (data.notes !== undefined) body.notes = data.notes;
+  if (data.is_subscription !== undefined) body.isSubscription = data.is_subscription;
+  if (data.recurrence_interval !== undefined) {
+    body.recurrenceInterval = data.recurrence_interval ?? '';
+  }
+  if (data.next_expected_payment_date !== undefined) {
+    body.nextExpectedPaymentDate = data.next_expected_payment_date ?? '';
+  }
   return body;
 }
 

@@ -30,6 +30,7 @@ export const invoiceSchema = z.object({
   status: z.enum(['draft', 'sent', 'paid', 'overdue', 'cancelled']),
   subtotal: positiveNumber('Subtotal'),
   tax_rate: z.number().min(0).max(100).optional(),
+  tax_code: z.enum(['standard', 'zero', 'exempt', 'out_of_scope']).optional(),
   tax_amount: z.number().nonnegative().optional(),
   total: positiveNumber('Total'),
   currency: z.string().optional(),
@@ -78,6 +79,8 @@ export const companySchema = z.object({
   industry: z.string().optional(),
   website: z.string().url('Invalid URL').optional().or(z.literal('')),
   notes: z.string().max(2000).optional(),
+  dunning_opt_out: z.boolean().optional(),
+  paystack_subaccount_code: z.string().max(50).optional(),
   company_type: z.enum(['customer', 'supplier', 'both']).optional(),
 });
 
@@ -305,7 +308,9 @@ export const itemSchema = z.object({
   unit_price: positiveNumber('Unit price'),
   cost_price: z.number().nonnegative('Cost price must be ≥ 0').optional(),
   quantity: z.number().int('Quantity must be whole number').nonnegative().optional(),
+  reorder_level: z.number().int('Reorder level must be whole number').nonnegative().optional(),
   tax_rate: z.number().min(0).max(100).optional(),
+  tax_code: z.enum(['standard', 'zero', 'exempt', 'out_of_scope']).optional(),
   item_type: z.enum(['single', 'manufactured']).default('single'),
 });
 
@@ -314,6 +319,7 @@ export type ItemInput = z.infer<typeof itemSchema>;
 export const bomLineInputSchema = z.object({
   component_item_id: z.number().int().positive('Component is required'),
   quantity_per: z.number().positive('Quantity per unit must be > 0'),
+  scrap_percent: z.number().min(0, 'Scrap % must be between 0 and 100').max(100, 'Scrap % must be between 0 and 100').optional(),
 });
 
 export type BomLineInput = z.infer<typeof bomLineInputSchema>;
@@ -350,6 +356,7 @@ export const paymentSchema = z.object({
   customer_name: nonEmptyString('Company name'),
   amount: z.number({ message: 'Amount is required' }).positive('Amount must be > 0'),
   currency: nonEmptyString('Currency'),
+  exchange_rate: z.number().positive().optional(),
   date: dateString('Payment date'),
   payment_method: z.enum(['cash', 'eft', 'card', 'cheque', 'bank_transfer', 'other']).optional(),
   reference: z.string().optional(),
@@ -363,6 +370,7 @@ export const markInvoicePaidSchema = z.object({
   date: dateString('Payment date'),
   payment_method: z.enum(['cash', 'eft', 'card', 'cheque', 'bank_transfer', 'other']),
   reference: z.string().optional(),
+  exchange_rate: z.number().positive().optional(),
 });
 
 export type MarkInvoicePaidInput = z.infer<typeof markInvoicePaidSchema>;
@@ -375,6 +383,7 @@ export const expenseSchema = z.object({
   category: z.enum(['fuel', 'travel', 'office', 'meals', 'utilities', 'other'], {
     message: 'Category is required',
   }),
+  tax_code: z.enum(['standard', 'zero', 'exempt', 'out_of_scope']).optional(),
   payee: z.string().max(255).optional(),
   payment_method: z.enum(['cash', 'eft', 'card', 'cheque', 'bank_transfer', 'other']).optional(),
   reference: z.string().optional(),
@@ -382,6 +391,7 @@ export const expenseSchema = z.object({
   receipt_path: z.string().max(500).nullable().optional(),
   invoice_path: z.string().max(500).nullable().optional(),
   account_id: z.number().int().positive().nullable().optional(),
+  ledger_account_id: z.number().int().positive().nullable().optional(),
 });
 
 export type ExpenseInput = z.infer<typeof expenseSchema>;

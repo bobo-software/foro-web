@@ -6,9 +6,11 @@ const TABS = [
   { label: 'Invoices', path: '/app/documents/invoices' },
   { label: 'Quotations', path: '/app/documents/quotations', createPath: '/app/quotations/create', createLabel: '+ New Quotation' },
   { label: 'Credit Notes', path: '/app/documents/credit-notes' },
+  { label: 'Pro forma', path: '/app/documents/pro-formas', createPath: '/app/invoices/create?proforma=1', createLabel: '+ New pro forma' },
   { label: 'Signing', path: '/app/documents/signing', createPath: '/app/documents/signing/new', createLabel: '+ New Document' },
   { label: 'Received', path: '/app/documents/received' },
   { label: 'Purchase orders', path: '/app/documents/purchase-orders' },
+  { label: 'Recurring', path: '/app/documents/recurring' },
   { label: 'Trash', path: '/app/documents/trash' },
 ] as const;
 

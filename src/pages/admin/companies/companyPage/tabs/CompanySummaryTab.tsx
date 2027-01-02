@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import { formatCurrency } from '@/utils/currency';
-import { getInvoiceLedgerAmount, isCreditNoteInvoice } from '@/utils/invoiceLedger';
+import {
+  getInvoiceLedgerAmount,
+  isCreditNoteInvoice,
+  isProformaInvoice,
+} from '@/utils/invoiceLedger';
 import type { CompanyTabProps } from './types';
 import { BUSINESS_TYPE_LABELS } from './types';
 
@@ -8,6 +12,7 @@ export function CompanySummaryTab({ company, invoices, payments, docsLoading }: 
   const balanceByCurrency = useMemo(() => {
     const byCurrency: Record<string, number> = {};
     for (const inv of invoices) {
+      if (isProformaInvoice(inv)) continue;
       const c = inv.currency || 'ZAR';
       byCurrency[c] = (byCurrency[c] ?? 0) + getInvoiceLedgerAmount(inv);
     }
@@ -23,6 +28,7 @@ export function CompanySummaryTab({ company, invoices, payments, docsLoading }: 
     const creditNotesTotal: Record<string, number> = {};
     const paymentsTotal: Record<string, number> = {};
     for (const inv of invoices) {
+      if (isProformaInvoice(inv)) continue;
       const c = inv.currency || 'ZAR';
       const amt = Number(inv.total ?? 0);
       if (isCreditNoteInvoice(inv)) {
@@ -39,7 +45,7 @@ export function CompanySummaryTab({ company, invoices, payments, docsLoading }: 
   }, [invoices, payments]);
 
   const invoiceDocCount = useMemo(
-    () => invoices.filter((inv) => !isCreditNoteInvoice(inv)).length,
+    () => invoices.filter((inv) => !isCreditNoteInvoice(inv) && !isProformaInvoice(inv)).length,
     [invoices],
   );
   const creditNoteCount = useMemo(

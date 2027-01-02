@@ -112,6 +112,8 @@ export function actionKindLabel(kind: AssistantActionKind): string {
       return 'Quotation update';
     case 'account_update':
       return 'Account update';
+    case 'bank_action':
+      return 'Bank reconciliation';
     default:
       return 'Draft';
   }
@@ -129,6 +131,7 @@ export function deriveActionLink(action: AssistantAction): string | null {
   if (action.resultEntityType === 'account' || action.kind === 'account_update') {
     return `/app/finance/expenses/accounts/${action.resultEntityId}`;
   }
+  if (action.kind === 'bank_action') return '/app/accounting?tab=bank';
   if (action.kind === 'invoice_draft' || action.kind === 'credit_note' || action.kind === 'invoice_update') {
     return `/app/invoices/${action.resultEntityId}`;
   }
@@ -160,6 +163,7 @@ export function actionLinkLabel(action: AssistantAction): string {
   if (action.kind === 'mark_invoice_paid') return 'Open invoice';
   if (action.kind === 'credit_note') return 'Open credit note';
   if (action.kind === 'invoice_update') return 'Open invoice';
+  if (action.kind === 'bank_action') return 'Open bank reconciliation';
   return 'Open invoice';
 }
 

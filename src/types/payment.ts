@@ -27,6 +27,7 @@ export interface Payment {
   customer_name: string;
   amount: number;
   currency: string;
+  exchange_rate?: number;
   date: string;
   payment_method?: PaymentMethod | string;
   reference?: string;
@@ -44,6 +45,7 @@ export interface CreatePaymentDto {
   customer_name: string;
   amount: number;
   currency: string;
+  exchange_rate?: number;
   date: string;
   payment_method?: PaymentMethod | string;
   reference?: string;

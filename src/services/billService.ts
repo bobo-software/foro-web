@@ -16,10 +16,12 @@ interface ApiBillRow {
   dueDate: string | null;
   subtotal: string;
   taxRate: string | null;
+  taxCode: string | null;
   taxAmount: string | null;
   total: string;
   currency: string | null;
   notes: string | null;
+  ledgerAccountId: number | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -50,10 +52,12 @@ function normalizeBill(row: ApiBillRow): Bill {
     due_date: row.dueDate ?? undefined,
     subtotal: Number(row.subtotal) || 0,
     tax_rate: row.taxRate != null ? Number(row.taxRate) : undefined,
+    tax_code: (row.taxCode as Bill['tax_code']) ?? undefined,
     tax_amount: row.taxAmount != null ? Number(row.taxAmount) : undefined,
     total: Number(row.total) || 0,
     currency: row.currency ?? undefined,
     notes: row.notes ?? undefined,
+    ledger_account_id: row.ledgerAccountId ?? null,
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
   };
@@ -111,9 +115,11 @@ export class BillService {
       {
         businessId: data.business_id,
         supplierId: data.supplier_id,
+        ...(data.supplier_item_id != null && { supplierItemId: data.supplier_item_id }),
         amount: data.amount,
         date: data.date,
         currency: data.currency,
+        taxCode: data.tax_code,
         paymentMethod: data.payment_method,
         reference: data.reference,
         notes: data.notes,
@@ -122,6 +128,16 @@ export class BillService {
         }),
         ...(data.next_expected_payment_date !== undefined && {
           nextExpectedPaymentDate: data.next_expected_payment_date,
+        }),
+        ...(data.ledger_account_id !== undefined && {
+          ledgerAccountId: data.ledger_account_id ?? undefined,
+        }),
+        ...(data.lines && data.lines.length > 0 && {
+          lines: data.lines.map((line) => ({
+            ledgerAccountId: line.ledger_account_id,
+            amount: line.amount,
+            ...(line.description ? { description: line.description } : {}),
+          })),
         }),
       },
     );
@@ -161,5 +177,13 @@ export class BillPaymentService {
 
   static async delete(id: number): Promise<void> {
     await foroApiClient.delete(`${PAYMENTS}/${id}`);
+  }
+
+  static async sendRemittance(id: number): Promise<{ to: string; sentAt: string }> {
+    const response = await foroApiClient.post<{ to: string; sentAt: string }>(
+      `${PAYMENTS}/${id}/send-remittance`,
+      {},
+    );
+    return response.data;
   }
 }

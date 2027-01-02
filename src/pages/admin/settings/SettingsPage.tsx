@@ -10,6 +10,7 @@ const SETTINGS_TABS = [
   { to: '/app/settings/statements', label: 'Statements', exact: false },
   { to: '/app/settings/preferences', label: 'Preferences', exact: false },
   { to: '/app/settings/team', label: 'Team', exact: false },
+  { to: '/app/settings/audit', label: 'Audit trail', exact: false },
   { to: '/app/settings/connections', label: 'Connections', exact: false },
 ];
 

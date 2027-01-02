@@ -25,6 +25,7 @@ export function MarkInvoicePaidModal({ invoice, isOpen, onClose, onPaid }: MarkI
   const [date, setDate] = useState(todayIso());
   const [method, setMethod] = useState<PaymentMethod>('eft');
   const [reference, setReference] = useState('');
+  const [exchangeRate, setExchangeRate] = useState('');
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});
 
@@ -34,6 +35,7 @@ export function MarkInvoicePaidModal({ invoice, isOpen, onClose, onPaid }: MarkI
     setDate(todayIso());
     setMethod('eft');
     setReference('');
+    setExchangeRate(invoice.exchange_rate != null ? String(invoice.exchange_rate) : '');
     setErrors({});
     setSaving(false);
   }, [isOpen, invoice.id, invoice.total]);
@@ -44,6 +46,7 @@ export function MarkInvoicePaidModal({ invoice, isOpen, onClose, onPaid }: MarkI
       date,
       payment_method: method,
       reference: reference.trim() || undefined,
+      exchange_rate: exchangeRate.trim() ? Number(exchangeRate) : undefined,
     });
     if (!parsed.success) {
       const next: { amount?: string; date?: string } = {};
@@ -65,6 +68,7 @@ export function MarkInvoicePaidModal({ invoice, isOpen, onClose, onPaid }: MarkI
         date: parsed.data.date,
         payment_method: parsed.data.payment_method,
         reference: parsed.data.reference,
+        exchange_rate: parsed.data.exchange_rate,
       });
       toast.success('Invoice marked as paid');
       onPaid();
@@ -125,6 +129,15 @@ export function MarkInvoicePaidModal({ invoice, isOpen, onClose, onPaid }: MarkI
           value={reference}
           onChange={(e) => setReference(e.target.value)}
           placeholder="Optional"
+        />
+        <AppInputLabeled
+          label="FX rate to base (optional)"
+          type="number"
+          min={0.00000001}
+          step={0.00000001}
+          value={exchangeRate}
+          onChange={(e) => setExchangeRate(e.target.value)}
+          placeholder="Auto from FX rates"
         />
       </div>
     </AppModal>

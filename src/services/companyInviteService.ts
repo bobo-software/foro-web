@@ -26,6 +26,14 @@ export interface CompanyInvitePreview {
   can_set_password: boolean;
   /** Set when the invite came with an emailed document that is still live. */
   document: { type: InviteDocumentType; id: number; number: string } | null;
+  /** Company details the sender already holds for a signing invite (FORO-10). */
+  suggested_company: {
+    contact_name?: string;
+    name?: string;
+    phone?: string;
+    vat_number?: string;
+    registration_number?: string;
+  } | null;
 }
 
 export type InviteDocumentType = 'quotation' | 'invoice' | 'signing';

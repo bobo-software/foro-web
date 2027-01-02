@@ -14,6 +14,7 @@ interface ApiPaymentRow {
   customerName: string;
   amount: string;
   currency: string;
+  exchangeRate?: string | number | null;
   date: string;
   reference: string | null;
   invoiceId: number | null;
@@ -34,6 +35,7 @@ function normalizePayment(row: ApiPaymentRow): Payment {
     customer_name: row.customerName,
     amount: Number(row.amount) || 0,
     currency: row.currency,
+    exchange_rate: row.exchangeRate != null ? Number(row.exchangeRate) : undefined,
     date: row.date,
     payment_method: (row.paymentMethod as Payment['payment_method']) ?? undefined,
     reference: row.reference ?? undefined,
@@ -52,6 +54,7 @@ function toApiBody(data: Partial<CreatePaymentDto>): Record<string, unknown> {
   if (data.customer_name !== undefined) body.customerName = data.customer_name;
   if (data.amount !== undefined) body.amount = data.amount;
   if (data.currency !== undefined) body.currency = data.currency;
+  if (data.exchange_rate !== undefined) body.exchangeRate = data.exchange_rate;
   if (data.date !== undefined) body.date = data.date;
   if (data.payment_method !== undefined) body.paymentMethod = data.payment_method;
   if (data.reference !== undefined) body.reference = data.reference;

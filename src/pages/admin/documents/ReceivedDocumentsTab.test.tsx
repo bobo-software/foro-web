@@ -18,13 +18,9 @@ vi.mock('@/stores/data/ReceivedDocumentsStore', () => {
       {
         kind: 'signing',
         id: 12,
-        number: '',
         title: 'Service agreement',
         issueDate: '2026-10-20',
-        dueDate: null,
         status: 'signed',
-        total: '0',
-        currency: 'ZAR',
         companyId: 85,
         senderName: 'Bobo Software',
       },

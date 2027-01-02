@@ -11,6 +11,9 @@ import { formatCurrency } from '@/utils/currency';
 import type { Company } from '@/types/company';
 import { DashboardTaxTile } from './tax/DashboardTaxTile';
 import { DashboardBudgetTile } from './budgeting/DashboardBudgetTile';
+import { DashboardInventoryTile } from './reports/DashboardInventoryTile';
+import { DashboardCashForecastTile } from './reports/DashboardCashForecastTile';
+import { DashboardCockpit } from './DashboardCockpit';
 import {
   LuUsers,
   LuFileText,
@@ -343,6 +346,8 @@ export function DashboardPage() {
         </div>
       )}
 
+      {!isSuperAdmin && !businessLoading && !!currentBusiness && <DashboardCockpit />}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {isSuperAdmin && (
           <StatCard
@@ -430,7 +435,10 @@ export function DashboardPage() {
       </div>
 
       {!isSuperAdmin && !businessLoading && !!currentBusiness && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {/* Aged debt, VAT and bank reconciliation live in the Owner cockpit above (FORO-23); only non-duplicated tiles remain here. */}
+          <DashboardInventoryTile />
+          <DashboardCashForecastTile />
           <DashboardTaxTile />
           <DashboardBudgetTile />
         </div>

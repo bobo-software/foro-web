@@ -43,6 +43,7 @@ import { ProjectAutomationRulesCard } from './ProjectAutomationRulesCard';
 import { ProjectInsightsCard } from './ProjectInsightsCard';
 import { ProjectTimeEntryPanel } from './ProjectTimeEntryPanel';
 import { ProjectTasksCard } from './ProjectTasksCard';
+import { ProjectProfitabilityPanel } from './ProjectProfitabilityPanel';
 
 type TaskDraft = {
   title: string;
@@ -104,7 +105,7 @@ function taskRowToDraft(t: ProjectTask): TaskDraft {
 }
 
 type TaskViewMode = 'list' | 'timeline';
-type PageTab = 'kanban' | 'details';
+type PageTab = 'kanban' | 'details' | 'profitability';
 
 const VIEW_STORAGE_PREFIX = 'foro_project_tasks_view_';
 
@@ -146,7 +147,11 @@ export function ProjectDetailPage() {
   const [newAssigneeUserId, setNewAssigneeUserId] = useState<string>('');
   const [creating, setCreating] = useState(false);
   const [taskView, setTaskView] = useState<TaskViewMode>('list');
-  const [pageTab, setPageTab] = useState<PageTab>('kanban');
+  const [pageTab, setPageTab] = useState<PageTab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'profitability'
+      ? 'profitability'
+      : 'kanban',
+  );
   const [kanbanAddOpen, setKanbanAddOpen] = useState(false);
   const [editTask, setEditTask] = useState<ProjectTask | null>(null);
   const [categories, setCategories] = useState<TaskCategory[]>([]);
@@ -937,6 +942,19 @@ export function ProjectDetailPage() {
         >
           Details
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pageTab === 'profitability'}
+          onClick={() => setPageTab('profitability')}
+          className={`rounded-md px-4 py-2 text-xs font-medium min-h-9 ${
+            pageTab === 'profitability'
+              ? 'bg-indigo-600 text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+          }`}
+        >
+          Profitability
+        </button>
       </div>
 
       {/* ── Kanban tab ── */}
@@ -1155,6 +1173,10 @@ export function ProjectDetailPage() {
 
           <ProjectAutomationRulesCard projectId={project.id} businessId={bid} />
         </>
+      )}
+
+      {pageTab === 'profitability' && (
+        <ProjectProfitabilityPanel businessId={bid} projectId={project.id} />
       )}
     </div>
   );

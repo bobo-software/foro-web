@@ -23,12 +23,14 @@ interface ApiInvoiceRow {
   status: string;
   subtotal: string;
   taxRate: string | null;
+  taxCode: string | null;
   taxAmount: string | null;
   total: string;
   notes: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   currency: string | null;
+  exchangeRate?: string | number | null;
   businessId: number | null;
   customerVatNumber: string | null;
   deliveryAddress: string | null;
@@ -39,6 +41,7 @@ interface ApiInvoiceRow {
   projectId: number | null;
   documentKind: string | null;
   creditedInvoiceId: number | null;
+  convertedInvoiceId?: number | null;
   deletedAt: string | null;
 }
 
@@ -56,6 +59,7 @@ function normalizeInvoice(row: ApiInvoiceRow): Invoice {
     project_id: row.projectId,
     document_kind: documentKind,
     credited_invoice_id: row.creditedInvoiceId,
+    converted_invoice_id: row.convertedInvoiceId ?? null,
     invoice_number: row.invoiceNumber,
     customer_name: row.customerName,
     customer_email: row.customerEmail ?? undefined,
@@ -70,10 +74,12 @@ function normalizeInvoice(row: ApiInvoiceRow): Invoice {
     status,
     subtotal: Number(row.subtotal) || 0,
     tax_rate: row.taxRate != null ? Number(row.taxRate) : undefined,
+    tax_code: (row.taxCode as Invoice['tax_code']) ?? undefined,
     tax_amount: row.taxAmount != null ? Number(row.taxAmount) : undefined,
     discount_percent: row.discountPercent != null ? Number(row.discountPercent) : undefined,
     total: Number(row.total) || 0,
     currency: row.currency ?? undefined,
+    exchange_rate: row.exchangeRate != null ? Number(row.exchangeRate) : undefined,
     notes: row.notes ?? undefined,
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
@@ -102,10 +108,12 @@ function toApiBody(data: Partial<CreateInvoiceDto>): Record<string, unknown> {
   if (data.status !== undefined) body.status = data.status;
   if (data.subtotal !== undefined) body.subtotal = data.subtotal;
   if (data.tax_rate !== undefined) body.taxRate = data.tax_rate;
+  if (data.tax_code !== undefined) body.taxCode = data.tax_code;
   if (data.tax_amount !== undefined) body.taxAmount = data.tax_amount;
   if (data.discount_percent !== undefined) body.discountPercent = data.discount_percent;
   if (data.total !== undefined) body.total = data.total;
   if (data.currency !== undefined) body.currency = data.currency;
+  if (data.exchange_rate !== undefined) body.exchangeRate = data.exchange_rate;
   if (data.notes !== undefined) body.notes = data.notes;
   return body;
 }
@@ -128,6 +136,7 @@ export class InvoiceService {
       ...((where.business_id ?? where.businessId) !== undefined && { businessId: where.business_id ?? where.businessId }),
       ...((where.project_id ?? where.projectId) !== undefined && { projectId: where.project_id ?? where.projectId }),
       ...(where.status !== undefined && { status: where.status }),
+      ...(where.document_kind !== undefined && { documentKind: where.document_kind }),
       ...(params?.trashed ? { trashed: true } : {}),
       ...(params?.includeTrashed ? { includeTrashed: true } : {}),
     });
@@ -160,6 +169,39 @@ export class InvoiceService {
   /**
    * Create a new invoice (line items go to invoice_items table via InvoiceItemService)
    */
+  /** Convert a pro forma into a draft tax invoice (idempotent server-side). */
+  static async convertToInvoice(id: number): Promise<{
+    proforma: Invoice;
+    invoice: Invoice;
+    lineItems: Array<Record<string, unknown>>;
+    alreadyConverted: boolean;
+  }> {
+    const response = await foroApiClient.post<{
+      proforma: ApiInvoiceRow;
+      invoice: ApiInvoiceRow;
+      lines: Array<Record<string, unknown>>;
+      alreadyConverted: boolean;
+    }>(`${BASE}/${id}/convert-to-invoice`);
+    return {
+      proforma: normalizeInvoice(response.data.proforma),
+      invoice: normalizeInvoice(response.data.invoice),
+      lineItems: response.data.lines ?? [],
+      alreadyConverted: Boolean(response.data.alreadyConverted),
+    };
+  }
+
+  /** Non-consuming next-number preview from the server. */
+  static async peekNextNumber(
+    businessId: number,
+    documentKind: 'invoice' | 'credit_note' | 'proforma' = 'invoice',
+  ): Promise<string> {
+    const response = await foroApiClient.get<{ number: string }>(`${BASE}/next-number`, {
+      businessId,
+      ...(documentKind !== 'invoice' ? { documentKind } : {}),
+    });
+    return response.data.number;
+  }
+
   static async create(data: CreateInvoiceDto): Promise<Invoice> {
     const { items: _items, ...invoiceRow } = data;
     const response = await foroApiClient.post<ApiInvoiceRow>(BASE, toApiBody(invoiceRow));
@@ -208,12 +250,27 @@ export class InvoiceService {
     return normalizeInvoice(response.data);
   }
 
+  static async createPaystackLink(
+    id: number,
+    email?: string,
+  ): Promise<{ authorizationUrl: string; reference: string; amount: number; currency: string; invoiceId: number }> {
+    const response = await foroApiClient.post<{
+      authorizationUrl: string;
+      reference: string;
+      amount: number;
+      currency: string;
+      invoiceId: number;
+    }>(`${BASE}/${id}/paystack-link`, email ? { email } : {});
+    return response.data;
+  }
+
   static async markPaid(id: number, data: MarkInvoicePaidDto): Promise<Invoice> {
     const response = await foroApiClient.post<{ invoice: ApiInvoiceRow }>(`${BASE}/${id}/mark-paid`, {
       amount: data.amount,
       date: data.date,
       paymentMethod: data.payment_method,
       reference: data.reference,
+      ...(data.exchange_rate !== undefined ? { exchangeRate: data.exchange_rate } : {}),
     });
     return normalizeInvoice(response.data.invoice);
   }

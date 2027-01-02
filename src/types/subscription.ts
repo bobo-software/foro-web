@@ -22,6 +22,10 @@ export interface BusinessSubscription {
   amount?: number | null;
   currency?: string;
   current_period_end?: string | null;
+  trial_started_at?: string | null;
+  trial_ends_at?: string | null;
+  trial_fallback_tier?: SubscriptionTier | null;
+  trial_code_id?: number | null;
   created_at?: string;
   updated_at?: string;
 }

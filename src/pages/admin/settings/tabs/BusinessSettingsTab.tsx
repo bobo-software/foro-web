@@ -26,6 +26,7 @@ export function BusinessSettingsTab() {
     tax_id: '',
     vat_number: '',
     registration_number: '',
+    paystack_subaccount_code: '',
   });
 
   const [existingAddress, setExistingAddress] = useState<Address | null>(null);
@@ -61,6 +62,7 @@ export function BusinessSettingsTab() {
         tax_id: currentBusiness.tax_id || '',
         vat_number: currentBusiness.vat_number || '',
         registration_number: currentBusiness.registration_number || '',
+        paystack_subaccount_code: currentBusiness.paystack_subaccount_code || '',
       });
 
       if (currentBusiness.logo_url) {
@@ -192,6 +194,7 @@ export function BusinessSettingsTab() {
         tax_id: form.tax_id?.trim() || undefined,
         vat_number: form.vat_number?.trim() || undefined,
         registration_number: form.registration_number?.trim() || undefined,
+        paystack_subaccount_code: form.paystack_subaccount_code?.trim() || '',
       });
 
       const addressData: CreateAddressDto = {
@@ -373,6 +376,21 @@ export function BusinessSettingsTab() {
             onChange={(field, value) => handleChange(field as keyof CreateBusinessDto, value)}
             idPrefix="biz"
           />
+          <div className="mt-4">
+            <AppLabledInput
+              id="biz-paystack-subaccount"
+              label="Paystack subaccount code (optional — online invoice payments)"
+              type="text"
+              value={form.paystack_subaccount_code ?? ''}
+              onChange={(e) => handleChange('paystack_subaccount_code', e.target.value)}
+              placeholder="ACCT_xxxxxxxxxxxxxxxx"
+            />
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Add your Paystack subaccount code so customers can pay invoices online from the
+              statement portal or emailed Pay now link. Customer payments settle into that
+              subaccount. Leave blank to disable online invoice payments.
+            </p>
+          </div>
         </div>
 
         {/* Actions */}

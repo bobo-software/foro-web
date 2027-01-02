@@ -8,7 +8,10 @@ import SuperadminDashboardService, {
   type ApplicationDashboardStats,
 } from '../../services/superadminDashboardService';
 import type { Invoice } from '../../types/invoice';
+import type { AgedCurrencyTotal } from '../../types/agedReport';
 import { effectiveInvoiceStatus } from '../../utils/invoiceLifecycle';
+import { agedOverdueTotal, primaryCurrencyTotal } from '../../utils/agedReport';
+import agedReportService from '../../services/agedReportService';
 
 export interface DashboardStats {
   companies: number;
@@ -54,20 +57,55 @@ function applicationStats(stats: ApplicationDashboardStats): DashboardStats {
   };
 }
 
-function computeFinancials(invoices: Invoice[]): DashboardFinancials {
-  let totalBilled = 0;
-  let totalPaid = 0;
-  let outstanding = 0;
-  let overdue = 0;
+/**
+ * Overall Statements financials (FORO-17). Outstanding/overdue come from the
+ * same aged-receivables numbers the Owner cockpit and Aged report use, so the
+ * cards never contradict the books after payments or credit notes. Total billed
+ * is issued invoices less issued credit notes; total paid is the settled part of
+ * that net billed amount. Without an aged section (e.g. request failed) it falls
+ * back to the invoice-status calculation.
+ */
+export function computeFinancials(
+  invoices: Invoice[],
+  receivables?: AgedCurrencyTotal | null,
+): DashboardFinancials {
+  let billedCents = 0;
+  let creditCents = 0;
+  let legacyPaidCents = 0;
+  let legacyOutstandingCents = 0;
+  let legacyOverdueCents = 0;
   for (const inv of invoices) {
+    if (inv.document_kind === 'proforma') continue;
     const status = effectiveInvoiceStatus(inv);
-    if (inv.document_kind === 'credit_note' || status === 'draft' || status === 'cancelled') continue;
-    totalBilled += inv.total;
-    if (status === 'paid') totalPaid += inv.total;
-    if (status === 'sent' || status === 'overdue') outstanding += inv.total;
-    if (status === 'overdue') overdue += inv.total;
+    if (status === 'draft' || status === 'cancelled') continue;
+    const cents = Math.round(Number(inv.total || 0) * 100);
+    if (inv.document_kind === 'credit_note') {
+      creditCents += cents;
+      continue;
+    }
+    billedCents += cents;
+    if (status === 'paid') legacyPaidCents += cents;
+    if (status === 'sent' || status === 'overdue') legacyOutstandingCents += cents;
+    if (status === 'overdue') legacyOverdueCents += cents;
   }
-  return { totalBilled, totalPaid, outstanding, overdue };
+  const netBilledCents = billedCents - creditCents;
+  const totalBilled = Math.round(netBilledCents) / 100;
+  if (!receivables) {
+    return {
+      totalBilled,
+      totalPaid: Math.round(legacyPaidCents) / 100,
+      outstanding: Math.round(legacyOutstandingCents) / 100,
+      overdue: Math.round(legacyOverdueCents) / 100,
+    };
+  }
+  const outstandingCents = Math.round(receivables.total * 100);
+  const overdueCents = Math.round(agedOverdueTotal(receivables) * 100);
+  return {
+    totalBilled,
+    totalPaid: Math.max(0, Math.round(netBilledCents - outstandingCents)) / 100,
+    outstanding: outstandingCents / 100,
+    overdue: overdueCents / 100,
+  };
 }
 
 export const useDashboardStore = create<DashboardState>((set) => ({
@@ -84,21 +122,27 @@ export const useDashboardStore = create<DashboardState>((set) => ({
     set({ loading: true, error: null });
     try {
       const businessWhere = businessId != null ? { businessId } : undefined;
-      const [allCompanies, allInvoices, allQuotations, allItems] = await Promise.all([
+      const [allCompanies, allInvoices, allQuotations, allItems, agedReport] = await Promise.all([
         CompanyService.findAll({ where: businessWhere }),
         InvoiceService.findAll({ where: businessWhere, orderBy: 'issue_date', orderDirection: 'DESC' }),
         QuotationService.findAll({ where: businessWhere }),
         ItemService.findAll({ where: businessWhere }),
+        businessId != null
+          ? agedReportService.getReport(businessId).catch(() => null)
+          : Promise.resolve(null),
       ]);
       set({
         stats: {
           companies: allCompanies.length,
-          invoices: allInvoices.length,
+          invoices: allInvoices.filter((inv) => inv.document_kind !== 'proforma').length,
           quotations: allQuotations.length,
           items: allItems.length,
         },
-        financials: computeFinancials(allInvoices),
-        recentInvoices: allInvoices.slice(0, 5),
+        financials: computeFinancials(
+          allInvoices,
+          agedReport ? primaryCurrencyTotal(agedReport.debtors) : null,
+        ),
+        recentInvoices: allInvoices.filter((inv) => inv.document_kind !== 'proforma').slice(0, 5),
         loading: false,
       });
     } catch (e) {

@@ -12,6 +12,7 @@ interface ApiBomLineRow {
   parentItemId: number;
   componentItemId: number;
   quantityPer: string;
+  scrapPercent?: string | number | null;
   createdAt: string | null;
 }
 
@@ -21,6 +22,7 @@ function fromApi(row: ApiBomLineRow): StockItemBomLine {
     parent_item_id: row.parentItemId,
     component_item_id: row.componentItemId,
     quantity_per: Number(row.quantityPer),
+    scrap_percent: row.scrapPercent != null ? Number(row.scrapPercent) : 0,
     created_at: row.createdAt ?? undefined,
   };
 }
@@ -54,6 +56,7 @@ export class StockItemBomService {
       parentItemId: data.parent_item_id,
       componentItemId: data.component_item_id,
       quantityPer: data.quantity_per,
+      scrapPercent: data.scrap_percent ?? 0,
     });
     return fromApi(response.data);
   }
@@ -64,7 +67,7 @@ export class StockItemBomService {
    */
   static async replaceForParent(
     parentItemId: number,
-    lines: Array<{ component_item_id: number; quantity_per: number }>,
+    lines: Array<{ component_item_id: number; quantity_per: number; scrap_percent?: number }>,
   ): Promise<void> {
     const existing = await this.findByParentId(parentItemId);
     if (existing.length === 0 && lines.length === 0) return;
@@ -78,6 +81,7 @@ export class StockItemBomService {
         parent_item_id: parentItemId,
         component_item_id: line.component_item_id,
         quantity_per: line.quantity_per,
+        scrap_percent: line.scrap_percent ?? 0,
       });
     }
   }

@@ -10,7 +10,7 @@ const inviteSchema = z.object({
   email: z.string().email('Please provide a valid email address'),
 });
 
-const ROLE_OPTIONS = ['owner', 'admin', 'member', 'viewer'];
+const ROLE_OPTIONS = ['owner', 'admin', 'member', 'accountant', 'viewer'];
 
 export function TeamSettingsTab() {
   const currentBusiness = useBusinessStore((s) => s.currentBusiness);

@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { LuPrinter, LuArrowLeft } from 'react-icons/lu';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { LuPrinter, LuArrowLeft, LuRefreshCw, LuLink, LuPaperclip } from 'react-icons/lu';
 import { MarkInvoicePaidModal } from '../modals/MarkInvoicePaidModal';
 import { SendInvoiceEmailModal } from '../modals/SendInvoiceEmailModal';
+import { CreateRecurringInvoiceModal } from '../modals/CreateRecurringInvoiceModal';
+import { AppModal } from '../modals/AppModal';
+import AppInputLabeled from '../forms/AppLabledInput';
 import type { Invoice, InvoiceItem } from '../../types/invoice';
 import { ACCOUNT_TYPES } from '../../types/bankingDetails';
 import StorageService from '../../services/storageService';
@@ -10,7 +14,8 @@ import { formatCurrency } from '../../utils/currency';
 import { useBusinessStore } from '../../stores/data/BusinessStore';
 import { useInvoiceStore } from '../../stores/data/InvoiceStore';
 import { useBusinessDocumentContextStore } from '../../stores/data/BusinessDocumentContextStore';
-import { isCreditNoteInvoice } from '../../utils/invoiceLedger';
+import { isCreditNoteInvoice, isProformaInvoice } from '../../utils/invoiceLedger';
+import { PROFORMA_WATERMARK } from '../../utils/invoicePdf';
 import { formatTrashPurgeDate, isTrashed } from '../../utils/salesTrash';
 import {
   canCancelInvoice,
@@ -19,6 +24,8 @@ import {
   effectiveInvoiceStatus,
 } from '../../utils/invoiceLifecycle';
 import InvoiceService from '../../services/invoiceService';
+import { DocumentAttachments } from './DocumentAttachments';
+import { useCanManagePayroll } from '../../hooks/useBusinessRole';
 
 interface InvoiceDetailProps {
   invoiceId: number;
@@ -28,6 +35,7 @@ interface InvoiceDetailProps {
 }
 
 export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: InvoiceDetailProps) {
+  const navigate = useNavigate();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [lineItems, setLineItems] = useState<InvoiceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,14 +44,25 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   const business = useBusinessStore((s) => s.currentBusiness);
+  const { canManage: canManageAttachments } = useCanManagePayroll(business?.id);
   const bankingDetails = useBusinessDocumentContextStore((s) => s.bankingDetails);
   const contacts = useBusinessDocumentContextStore((s) => s.contacts);
   const loadDocumentContext = useBusinessDocumentContextStore((s) => s.loadForCurrentBusiness);
   const [creditedInvoiceLabel, setCreditedInvoiceLabel] = useState<string | null>(null);
+  const [convertedInvoiceNumber, setConvertedInvoiceNumber] = useState<string | null>(null);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertBusy, setConvertBusy] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
+  const [nextInvoiceNumber, setNextInvoiceNumber] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [payLinkOpen, setPayLinkOpen] = useState(false);
+  const [payLinkLoading, setPayLinkLoading] = useState(false);
+  const [payLinkUrl, setPayLinkUrl] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const attachmentsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     loadInvoice();
@@ -62,6 +81,52 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
       cancelled = true;
     };
   }, [invoice?.credited_invoice_id]);
+
+  useEffect(() => {
+    if (!invoice?.converted_invoice_id) {
+      setConvertedInvoiceNumber(null);
+      return;
+    }
+    let cancelled = false;
+    void InvoiceService.findById(invoice.converted_invoice_id).then((target) => {
+      if (!cancelled && target?.invoice_number) setConvertedInvoiceNumber(target.invoice_number);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [invoice?.converted_invoice_id]);
+
+  const openConvertModal = async () => {
+    setConvertOpen(true);
+    setConvertError(null);
+    setNextInvoiceNumber(null);
+    if (business?.id == null) return;
+    try {
+      setNextInvoiceNumber(await InvoiceService.peekNextNumber(business.id, 'invoice'));
+    } catch {
+      setNextInvoiceNumber(null);
+    }
+  };
+
+  const handleConvert = async () => {
+    if (!invoice) return;
+    setConvertBusy(true);
+    setConvertError(null);
+    try {
+      const result = await useInvoiceStore.getState().convertProformaToInvoice(invoiceId);
+      toast.success(
+        `Pro forma ${invoice.invoice_number} converted to invoice ${result.invoice.invoice_number}`,
+      );
+      setConvertOpen(false);
+      navigate(`/app/invoices/${result.invoice.id}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not convert this pro forma';
+      setConvertError(message);
+      toast.error(message);
+    } finally {
+      setConvertBusy(false);
+    }
+  };
 
   const loadInvoice = async () => {
     try {
@@ -92,10 +157,13 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
   const handlePrint = useCallback(() => {
     if (!invoice) return;
     const isCn = isCreditNoteInvoice(invoice);
+    const isPf = isProformaInvoice(invoice);
     const prev = document.title;
-    document.title = isCn
-      ? `credit-note-${invoice.invoice_number}`
-      : `invoice-${invoice.invoice_number}`;
+    document.title = isPf
+      ? `pro-forma-${invoice.invoice_number}`
+      : isCn
+        ? `credit-note-${invoice.invoice_number}`
+        : `invoice-${invoice.invoice_number}`;
     window.print();
     document.title = prev;
   }, [invoice]);
@@ -104,9 +172,11 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
     if (!invoice) return;
     if (
       !confirm(
-        isCreditNoteInvoice(invoice)
-          ? 'Move this credit note to trash? You can restore it for 3 months.'
-          : 'Move this invoice to trash? You can restore it for 3 months.',
+        isProformaInvoice(invoice)
+          ? 'Move this pro forma to trash? You can restore it for 3 months.'
+          : isCreditNoteInvoice(invoice)
+            ? 'Move this credit note to trash? You can restore it for 3 months.'
+            : 'Move this invoice to trash? You can restore it for 3 months.',
       )
     )
       return;
@@ -132,7 +202,11 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
 
   const handleCancel = async () => {
     if (!invoice) return;
-    const noun = isCreditNoteInvoice(invoice) ? 'credit note' : 'invoice';
+    const noun = isProformaInvoice(invoice)
+      ? 'pro forma invoice'
+      : isCreditNoteInvoice(invoice)
+        ? 'credit note'
+        : 'invoice';
     if (!confirm(`Cancel this ${noun}? A cancelled ${noun} cannot be edited, paid, or sent again.`)) return;
     try {
       setCancelling(true);
@@ -160,6 +234,7 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
       paid: 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300',
       overdue: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300',
       cancelled: 'bg-gray-50 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400',
+      converted: 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300',
     };
     return statusMap[status] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400';
   };
@@ -194,14 +269,30 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
   const total = subtotal + vatAmount;
 
   const isCn = isCreditNoteInvoice(invoice);
+  const isPf = isProformaInvoice(invoice);
   const inTrash = isTrashed(invoice.deleted_at);
   const status = effectiveInvoiceStatus(invoice);
   const canEdit = status === 'draft';
   const canMarkPaid = !inTrash && canMarkInvoicePaid(invoice);
   const canSend = !inTrash && canSendInvoice(invoice);
   const canCancel = !inTrash && canCancelInvoice(invoice);
+  const canConvert = isPf && !inTrash && (status === 'draft' || status === 'sent') && invoice.converted_invoice_id == null;
+  const canCreatePayLink = !inTrash && !isCn && !isPf && (status === 'sent' || status === 'overdue');
   const hasNotes = !!invoice.notes || (!!creditedInvoiceLabel && isCn);
-  const documentNoun = isCn ? 'credit note' : 'invoice';
+
+  const handleCreatePayLink = async () => {
+    setPayLinkLoading(true);
+    try {
+      const result = await InvoiceService.createPaystackLink(invoiceId);
+      setPayLinkUrl(result.authorizationUrl);
+      setPayLinkOpen(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not create a payment link');
+    } finally {
+      setPayLinkLoading(false);
+    }
+  };
+  const documentNoun = isPf ? 'pro forma' : isCn ? 'credit note' : 'invoice';
 
   const creditNoteCreateSearch = new URLSearchParams();
   creditNoteCreateSearch.set('credit_from', String(invoiceId));
@@ -216,11 +307,19 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center print:hidden">
         <div>
           <h1 className="m-0 mb-1 text-xl font-semibold text-gray-900 dark:text-gray-100">
-            {isCn ? 'Credit note' : 'Invoice'} {invoice.invoice_number}
+            {isPf ? 'Pro forma invoice' : isCn ? 'Credit note' : 'Invoice'} {invoice.invoice_number}
           </h1>
           {isCn && creditedInvoiceLabel && (
             <p className="m-0 mb-1 text-xs text-gray-500 dark:text-gray-400">
               Relates to invoice #{creditedInvoiceLabel}
+            </p>
+          )}
+          {isPf && invoice.converted_invoice_id != null && (
+            <p className="m-0 mb-1 text-xs text-sky-700 dark:text-sky-300">
+              Converted to{' '}
+              <Link to={`/app/invoices/${invoice.converted_invoice_id}`} className="underline">
+                invoice {convertedInvoiceNumber ?? `#${invoice.converted_invoice_id}`}
+              </Link>
             </p>
           )}
           <span className={`inline-block px-3 py-0.5 rounded-full text-xs font-medium capitalize ${getStatusBadgeClass(status)}`}>
@@ -256,6 +355,15 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
                   {status === 'draft' ? `Send ${documentNoun}` : `Resend ${documentNoun}`}
                 </button>
               )}
+              {canConvert && (
+                <button
+                  type="button"
+                  onClick={() => void openConvertModal()}
+                  className="inline-flex items-center h-[34px] px-3 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 transition-colors"
+                >
+                  Convert to invoice
+                </button>
+              )}
               {canMarkPaid && (
                 <button
                   type="button"
@@ -272,13 +380,46 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
               >
                 <LuPrinter size={15} aria-hidden />Print / Save PDF
               </button>
-              {!isCn && (
+              {invoice && business?.id != null && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    attachmentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+                >
+                  <LuPaperclip size={14} aria-hidden />
+                  Attachments
+                </button>
+              )}
+              {!isCn && !isPf && (
                 <Link
                   to={`/app/invoices/create?${creditNoteCreateSearch.toString()}`}
                   className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-violet-600 hover:bg-violet-500 transition-colors no-underline"
                 >
                   Create credit note
                 </Link>
+              )}
+              {!isCn && !isPf && (
+                <button
+                  type="button"
+                  onClick={() => setRecurringOpen(true)}
+                  className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-lg text-sm font-medium text-white bg-sky-600 hover:bg-sky-500 transition-colors"
+                >
+                  <LuRefreshCw size={14} aria-hidden />
+                  Make recurring
+                </button>
+              )}
+              {canCreatePayLink && (
+                <button
+                  type="button"
+                  onClick={() => void handleCreatePayLink()}
+                  disabled={payLinkLoading}
+                  className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors"
+                >
+                  <LuLink size={14} aria-hidden />
+                  {payLinkLoading ? 'Creating link…' : 'Payment link'}
+                </button>
               )}
               {onEdit && canEdit && (
                 <button onClick={onEdit} className="px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 transition-colors">Edit</button>
@@ -293,13 +434,22 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
                   {cancelling ? 'Cancelling…' : 'Cancel ' + documentNoun}
                 </button>
               )}
-              {onDelete && (
+              {onDelete && effectiveInvoiceStatus(invoice) === 'draft' && (
                 <button onClick={handleDelete} className="px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-red-500 hover:bg-red-600 transition-colors">Delete</button>
               )}
             </>
           )}
         </div>
       </div>
+
+      {isPf && (
+        <div
+          role="note"
+          className="rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-center text-sm font-bold uppercase tracking-wide text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+        >
+          {PROFORMA_WATERMARK}
+        </div>
+      )}
 
       {inTrash && invoice.deleted_at && (
         <div className="print:hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -334,8 +484,13 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
           {/* Right: document title / number / status */}
           <div className="flex flex-col items-end gap-0.5 shrink-0">
             <p className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-wide uppercase leading-none">
-              {isCn ? 'Credit note' : 'Invoice'}
+              {isPf ? 'Pro forma invoice' : isCn ? 'Credit note' : 'Invoice'}
             </p>
+            {isPf && (
+              <p className="text-[10px] font-bold uppercase tracking-wide text-red-600">
+                Not a tax invoice
+              </p>
+            )}
             <p className="text-base font-semibold text-gray-700 dark:text-gray-200">{invoice.invoice_number}</p>
             {invoice.order_number && (
               <p className="text-xs text-gray-500 dark:text-gray-400">Order: {invoice.order_number}</p>
@@ -373,7 +528,7 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
         {/* ── Dates row ── */}
         <div className="flex flex-wrap gap-x-8 gap-y-1 pb-4 mb-4 border-b border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300">
           <span><span className="text-gray-400 dark:text-gray-500">Issue Date: </span>{formatDate(invoice.issue_date)}</span>
-          <span><span className="text-gray-400 dark:text-gray-500">Due Date: </span>{formatDate(invoice.due_date)}</span>
+          <span><span className="text-gray-400 dark:text-gray-500">{isPf ? 'Valid until: ' : 'Due Date: '}</span>{formatDate(invoice.due_date)}</span>
           {invoice.terms && (
             <span><span className="text-gray-400 dark:text-gray-500">Terms: </span>{invoice.terms}</span>
           )}
@@ -497,6 +652,67 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
         </div>
       </div>
 
+      {invoice && business?.id != null && (
+        <div ref={attachmentsRef} id="invoice-attachments" className="scroll-mt-4">
+          <DocumentAttachments
+            businessId={business.id}
+            entityType="invoice"
+            entityId={invoice.id}
+            canWrite={canManageAttachments}
+          />
+        </div>
+      )}
+
+      <AppModal
+        isOpen={payLinkOpen}
+        onClose={() => setPayLinkOpen(false)}
+        title="Paystack payment link"
+        subtitle={`${invoice.invoice_number} · one-time checkout for the outstanding balance`}
+        size="md"
+        buttons={[
+          {
+            label: 'Copy link',
+            variant: 'primary',
+            onClick: async () => {
+              try {
+                await navigator.clipboard.writeText(payLinkUrl);
+                toast.success('Payment link copied');
+              } catch {
+                toast.error('Could not copy — select the link and copy it manually');
+              }
+            },
+          },
+          { label: 'Close', onClick: () => setPayLinkOpen(false), variant: 'secondary' },
+        ]}
+      >
+        <div className="space-y-3">
+          <AppInputLabeled
+            label="Checkout link"
+            type="text"
+            value={payLinkUrl}
+            onChange={() => {}}
+          />
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Share this link with the customer, or send the invoice by email while a Paystack
+            subaccount code is saved in Business Settings to include a Pay online button. Card
+            payments settle into your Paystack subaccount and are recorded automatically.
+          </p>
+        </div>
+      </AppModal>
+
+      {!isCn && !isPf && invoice && !inTrash && (
+        <CreateRecurringInvoiceModal
+          invoice={invoice}
+          isOpen={recurringOpen}
+          onClose={() => setRecurringOpen(false)}
+          onCreated={() => {
+            setRecurringOpen(false);
+            toast.success('Recurring invoice template created');
+            navigate('/app/documents/recurring');
+          }}
+        />
+      )}
+
       {canSend && (
         <SendInvoiceEmailModal
           invoice={invoice}
@@ -508,6 +724,60 @@ export function InvoiceDetail({ invoiceId, fromCompanyId, onEdit, onDelete }: In
             setSendOpen(false);
           }}
         />
+      )}
+
+      {isPf && (
+        <AppModal
+          isOpen={convertOpen}
+          onClose={() => {
+            if (!convertBusy) setConvertOpen(false);
+          }}
+          title="Convert to tax invoice"
+          subtitle={`Pro forma ${invoice.invoice_number} → draft invoice`}
+          size="md"
+          closeOnBackdrop={!convertBusy}
+          buttons={[
+            {
+              label: 'Cancel',
+              onClick: () => setConvertOpen(false),
+              variant: 'secondary',
+              disabled: convertBusy,
+            },
+            {
+              label: 'Convert to invoice',
+              onClick: () => void handleConvert(),
+              variant: 'primary',
+              loading: convertBusy,
+              loadingLabel: 'Converting…',
+            },
+          ]}
+        >
+          <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+            <p>
+              This creates a new <strong>draft tax invoice</strong> with the same customer and lines.
+              The pro forma stays linked as converted and is never treated as a tax invoice.
+            </p>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/40">
+              <dt className="text-slate-400">Customer</dt>
+              <dd className="font-medium text-slate-800 dark:text-slate-100">{invoice.customer_name}</dd>
+              <dt className="text-slate-400">Lines</dt>
+              <dd>{lineItems.length}</dd>
+              <dt className="text-slate-400">Subtotal</dt>
+              <dd>{formatCurrency(subtotal, invoice.currency)}</dd>
+              <dt className="text-slate-400">VAT</dt>
+              <dd>{formatCurrency(vatAmount, invoice.currency)}</dd>
+              <dt className="text-slate-400">Total</dt>
+              <dd className="font-semibold">{formatCurrency(total, invoice.currency)}</dd>
+              <dt className="text-slate-400">Next invoice number</dt>
+              <dd className="font-mono">{nextInvoiceNumber ?? 'Allocated on convert'}</dd>
+            </dl>
+            {convertError && (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                {convertError}
+              </p>
+            )}
+          </div>
+        </AppModal>
       )}
 
       {canMarkPaid && (

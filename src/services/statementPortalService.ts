@@ -9,6 +9,7 @@ import type { AccountType, BankingDetails } from '../types/bankingDetails';
 import type { Business } from '../types/business';
 import type { Invoice, InvoiceItem } from '../types/invoice';
 import type { StatementPortalCompany, StatementRow } from '../types/statementPortal';
+import type { ContactPortalPack, PortalDocumentRequest, PortalReportShare } from '../types/clientPortal';
 import { normalizeDocumentKind } from '../utils/invoiceLedger';
 
 const BASE = '/api/v1/statement-portal';
@@ -162,6 +163,21 @@ export function normalizeInvoiceItem(row: ApiInvoiceItemRow): InvoiceItem {
   };
 }
 
+export interface StatementPortalPaymentInfo {
+  payable: boolean;
+  amountOutstanding: number;
+  currency: string;
+  paystackEnabled: boolean;
+}
+
+export interface StatementPortalCheckout {
+  authorizationUrl: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  invoiceId: number;
+}
+
 export class StatementPortalService {
   static hasSession(): boolean {
     return statementPortalApiClient.hasSession();
@@ -217,18 +233,96 @@ export class StatementPortalService {
     lineItems: InvoiceItem[];
     business: Business | null;
     bankingDetails: BankingDetails | null;
+    payment: StatementPortalPaymentInfo;
   }> {
     const res = await statementPortalApiClient.get<{
       invoice: ApiInvoiceRow;
       lineItems: ApiInvoiceItemRow[];
       business: ApiBusinessRow | null;
+      payment?: StatementPortalPaymentInfo;
     }>(`${BASE}/companies/${companyId}/invoices/${invoiceId}`);
     return {
       invoice: normalizeInvoice(res.data.invoice),
       lineItems: res.data.lineItems.map(normalizeInvoiceItem),
       business: normalizeBusiness(res.data.business),
       bankingDetails: normalizeBankingDetails(res.data.business?.bankingDetails),
+      payment: res.data.payment ?? {
+        payable: false,
+        amountOutstanding: 0,
+        currency: res.data.invoice.currency ?? 'ZAR',
+        paystackEnabled: false,
+      },
     };
+  }
+
+  static async createInvoicePayment(companyId: number, invoiceId: number): Promise<StatementPortalCheckout> {
+    const res = await statementPortalApiClient.post<StatementPortalCheckout>(
+      `${BASE}/companies/${companyId}/invoices/${invoiceId}/pay`,
+      {},
+    );
+    return res.data;
+  }
+
+  static async verifyInvoicePayment(
+    companyId: number,
+    invoiceId: number,
+    reference: string,
+  ): Promise<{ status: string; reference: string; invoiceId: number; paymentId: number | null }> {
+    const res = await statementPortalApiClient.post<{
+      status: string;
+      reference: string;
+      invoiceId: number;
+      paymentId: number | null;
+    }>(`${BASE}/companies/${companyId}/invoices/${invoiceId}/payment/verify`, { reference });
+    return res.data;
+  }
+
+  static async listPacks(companyId: number): Promise<PortalReportShare[]> {
+    const res = await statementPortalApiClient.get<PortalReportShare[]>(
+      `${BASE}/companies/${companyId}/packs`,
+    );
+    return res.data ?? [];
+  }
+
+  static async getPack(companyId: number, packId: number): Promise<ContactPortalPack> {
+    const res = await statementPortalApiClient.get<ContactPortalPack>(
+      `${BASE}/companies/${companyId}/packs/${packId}`,
+    );
+    return res.data;
+  }
+
+  static async downloadPack(
+    companyId: number,
+    packId: number,
+  ): Promise<{ fileName: string; content: string; contentType: string }> {
+    const res = await statementPortalApiClient.get<{
+      fileName: string;
+      content: string;
+      contentType: string;
+    }>(`${BASE}/companies/${companyId}/packs/${packId}/download`);
+    return res.data;
+  }
+
+  static async listDocumentRequests(companyId: number): Promise<PortalDocumentRequest[]> {
+    const res = await statementPortalApiClient.get<PortalDocumentRequest[]>(
+      `${BASE}/companies/${companyId}/document-requests`,
+    );
+    return res.data ?? [];
+  }
+
+  static async uploadDocumentRequest(
+    companyId: number,
+    requestId: number,
+    input: { file: File; note?: string | null },
+  ): Promise<PortalDocumentRequest> {
+    const form = new FormData();
+    form.append('file', input.file);
+    if (input.note?.trim()) form.append('note', input.note.trim());
+    const res = await statementPortalApiClient.postFormData<PortalDocumentRequest>(
+      `${BASE}/companies/${companyId}/document-requests/${requestId}/upload`,
+      form,
+    );
+    return res.data;
   }
 }
 

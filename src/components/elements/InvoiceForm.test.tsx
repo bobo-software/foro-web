@@ -70,6 +70,7 @@ vi.mock('../../stores/data/InvoiceStore', () => ({
     getState: () => ({
       peekNextInvoiceNumber: () => Promise.resolve('INV-NEXT'),
       peekNextCreditNoteNumber: () => Promise.resolve('CN-NEXT'),
+      peekNextProformaNumber: () => Promise.resolve('PF-0042'),
       peekNextOrderNumber: () => Promise.resolve('IN-test-20260810'),
       fetchInvoiceWithItems: vi.fn(),
       saveInvoiceWithLines: hoisted.saveInvoiceWithLines,
@@ -217,6 +218,28 @@ describe('InvoiceForm billable time summary', () => {
     expect(header.status).toBe('draft');
     expect(header.customer_name).toBe('Acme Co');
     expect(lines).toEqual([]);
+  });
+
+  it('creates a pro forma as a draft with a read-only PF number and no status picker', async () => {
+    const user = userEvent.setup();
+    render(<InvoiceForm standaloneProforma initialCompanyId={10} onCancel={() => {}} />);
+    await screen.findByDisplayValue('Acme Co');
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('PF-0042')).toBeInTheDocument();
+    });
+    expect(screen.getByDisplayValue('PF-0042')).toBeDisabled();
+    expect(screen.queryByLabelText(/^Status$/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /save draft/i }));
+    await waitFor(() => expect(hoisted.createInvoiceWithLines).toHaveBeenCalled());
+    const [header] = hoisted.createInvoiceWithLines.mock.calls[0];
+    expect(header).toMatchObject({
+      document_kind: 'proforma',
+      status: 'draft',
+      invoice_number: '',
+      customer_name: 'Acme Co',
+    });
   });
 
   it('offers to create a project from the project picker', async () => {

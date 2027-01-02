@@ -12,6 +12,7 @@ interface ApiExpenseRow {
   amount: string | number;
   currency: string | null;
   category: string;
+  taxCode: string | null;
   payee: string | null;
   paymentMethod: string | null;
   reference: string | null;
@@ -19,6 +20,7 @@ interface ApiExpenseRow {
   receiptPath: string | null;
   invoicePath: string | null;
   accountId: number | null;
+  ledgerAccountId: number | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -36,6 +38,7 @@ function fromApi(row: ApiExpenseRow): Expense {
     amount: Number.isFinite(amount) ? amount : 0,
     currency: row.currency ?? undefined,
     category: isCategory(row.category) ? row.category : 'other',
+    tax_code: (row.taxCode as Expense['tax_code']) ?? undefined,
     payee: row.payee,
     payment_method: row.paymentMethod ?? undefined,
     reference: row.reference,
@@ -43,6 +46,7 @@ function fromApi(row: ApiExpenseRow): Expense {
     receipt_path: row.receiptPath ?? null,
     invoice_path: row.invoicePath ?? null,
     account_id: row.accountId ?? null,
+    ledger_account_id: row.ledgerAccountId ?? null,
     created_at: row.createdAt ?? undefined,
     updated_at: row.updatedAt ?? undefined,
   };
@@ -55,6 +59,7 @@ function toApiBody(data: Partial<CreateExpenseDto>): Record<string, unknown> {
   if (data.amount !== undefined) body.amount = data.amount;
   if (data.currency !== undefined) body.currency = data.currency;
   if (data.category !== undefined) body.category = data.category;
+  if (data.tax_code !== undefined) body.taxCode = data.tax_code;
   if (data.payee !== undefined) body.payee = data.payee;
   if (data.payment_method !== undefined) body.paymentMethod = data.payment_method;
   if (data.reference !== undefined) body.reference = data.reference;
@@ -62,6 +67,7 @@ function toApiBody(data: Partial<CreateExpenseDto>): Record<string, unknown> {
   if (data.receipt_path !== undefined) body.receiptPath = data.receipt_path ?? '';
   if (data.invoice_path !== undefined) body.invoicePath = data.invoice_path ?? '';
   if (data.account_id !== undefined) body.accountId = data.account_id;
+  if (data.ledger_account_id !== undefined) body.ledgerAccountId = data.ledger_account_id;
   return body;
 }
 

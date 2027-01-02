@@ -60,10 +60,11 @@ class BudgetService {
 
   async getVariance(
     id: number,
-    options: { mode: 'annual' | 'ytd'; asOf?: string },
+    options: { mode: 'annual' | 'ytd'; asOf?: string; basis?: 'documents' | 'ledger' },
   ): Promise<BudgetVariance> {
     const response = await foroApiClient.get<BudgetVariance>(`${BASE}/${id}/variance`, {
       mode: options.mode,
+      ...(options.basis ? { basis: options.basis } : {}),
       ...(options.asOf ? { asOf: options.asOf } : {}),
     });
     return response.data;
@@ -71,12 +72,13 @@ class BudgetService {
 
   async getMonthlyVariance(
     id: number,
-    options: { mode: 'annual' | 'ytd'; asOf?: string },
+    options: { mode: 'annual' | 'ytd'; asOf?: string; basis?: 'documents' | 'ledger' },
   ): Promise<BudgetMonthlyVariance> {
     const response = await foroApiClient.get<BudgetMonthlyVariance>(
       `${BASE}/${id}/variance/monthly`,
       {
         mode: options.mode,
+        ...(options.basis ? { basis: options.basis } : {}),
         ...(options.asOf ? { asOf: options.asOf } : {}),
       },
     );

@@ -45,6 +45,10 @@ export interface Company {
   show_logo_on_documents?: boolean;
   /** Whether tax/VAT should be applied on this business's invoices and quotations */
   tax_enabled?: boolean;
+  /** When true this customer never receives automatic overdue payment reminders */
+  dunning_opt_out?: boolean;
+  /** Paystack subaccount code (ACCT_...) customer invoice payments settle into */
+  paystack_subaccount_code?: string | null;
   /** Trading relationship: customer (sales), supplier (purchasing), or both */
   company_type?: CompanyType;
   /** Set when imported from another Foro business — profile, address and banking are read-only while linked. */
@@ -91,6 +95,8 @@ export interface CreateCompanyDto {
   document_template?: string;
   show_logo_on_documents?: boolean;
   tax_enabled?: boolean;
+  dunning_opt_out?: boolean;
+  paystack_subaccount_code?: string | null;
   company_type?: CompanyType;
 }
 

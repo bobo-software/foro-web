@@ -6,7 +6,7 @@ import { useInvoiceStore } from '../../stores/data/InvoiceStore';
 import { formatCurrency } from '../../utils/currency';
 import { invoicePdfFilename } from '../../utils/invoicePdf';
 import { effectiveInvoiceStatus } from '../../utils/invoiceLifecycle';
-import { isCreditNoteInvoice } from '../../utils/invoiceLedger';
+import { isCreditNoteInvoice, isProformaInvoice } from '../../utils/invoiceLedger';
 import AppInputLabeled from '../forms/AppLabledInput';
 import AppLabeledAreaInput from '../forms/AppLabledAreaInput';
 import { AppModal } from './AppModal';
@@ -28,7 +28,9 @@ export function SendInvoiceEmailModal({ invoice, lines, isOpen, onClose, onSent 
   const [error, setError] = useState<string | undefined>();
   const isDraft = effectiveInvoiceStatus(invoice) === 'draft';
   const isCn = isCreditNoteInvoice(invoice);
-  const noun = isCn ? 'credit note' : 'invoice';
+  const isPf = isProformaInvoice(invoice);
+  const noun = isPf ? 'pro forma' : isCn ? 'credit note' : 'invoice';
+  const nounTitle = isPf ? 'Pro forma' : isCn ? 'Credit note' : 'Invoice';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,7 +50,7 @@ export function SendInvoiceEmailModal({ invoice, lines, isOpen, onClose, onSent 
     setError(undefined);
     try {
       const result = await useInvoiceStore.getState().sendInvoiceEmail({ invoice, lines, to: email, message });
-      toast.success(`${isCn ? 'Credit note' : 'Invoice'} sent to ${result.to}`);
+      toast.success(`${nounTitle} sent to ${result.to}`);
       onSent(result.invoice);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : `Failed to send ${noun}`);
@@ -99,6 +101,7 @@ export function SendInvoiceEmailModal({ invoice, lines, isOpen, onClose, onSent 
         <p className="text-xs text-slate-500 dark:text-slate-400">
           The email includes a link so they can sign in (or create a free Foro login) and see this and other documents
           you send them.
+          {isPf && ' The attached PDF is watermarked “PRO FORMA — NOT A TAX INVOICE”.'}
           {isDraft && ` Sending marks this ${noun} as sent and locks its lines.`}
         </p>
       </div>

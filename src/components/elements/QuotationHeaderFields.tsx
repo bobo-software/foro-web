@@ -2,6 +2,8 @@ import type { CreateQuotationDto, QuotationStatus } from '../../types/quotation'
 import { SUPPORTED_CURRENCIES } from '../../utils/currency';
 
 interface QuotationHeaderFieldsProps {
+  /** New quotations get their number from the server on save (FORO-14). */
+  numberReadOnly?: boolean;
   formData: Pick<CreateQuotationDto, 'quotation_number' | 'order_number' | 'status' | 'currency' | 'issue_date' | 'valid_until' | 'terms' | 'delivery_conditions'>;
   onChange: (field: keyof CreateQuotationDto, value: unknown) => void;
   inputClass: string;
@@ -9,7 +11,14 @@ interface QuotationHeaderFieldsProps {
   groupClass: string;
 }
 
-export function QuotationHeaderFields({ formData, onChange, inputClass, labelClass, groupClass }: QuotationHeaderFieldsProps) {
+export function QuotationHeaderFields({
+  numberReadOnly = false,
+  formData,
+  onChange,
+  inputClass,
+  labelClass,
+  groupClass,
+}: QuotationHeaderFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
       <div className={groupClass}>
@@ -20,7 +29,9 @@ export function QuotationHeaderFields({ formData, onChange, inputClass, labelCla
           value={formData.quotation_number}
           onChange={(e) => onChange('quotation_number', e.target.value)}
           className={inputClass}
-          required
+          placeholder={numberReadOnly ? 'Assigned on save' : undefined}
+          disabled={numberReadOnly}
+          required={!numberReadOnly}
         />
       </div>
       <div className={groupClass}>

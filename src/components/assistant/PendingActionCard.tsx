@@ -1339,6 +1339,101 @@ function AccountUpdateForm({
 // Read-only summary + wrapper
 // ---------------------------------------------------------------------------
 
+function BankActionForm({
+  action,
+  busy,
+  cancelling,
+  onSubmit,
+  onCancel,
+}: {
+  action: AssistantAction;
+  busy: boolean;
+  cancelling: boolean;
+  onSubmit: (payload: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const payload = action.payload;
+  const currency = asString(payload.currency, 'ZAR');
+  const actionType = asString(payload.action);
+  const lines = Array.isArray(payload.journalLines)
+    ? payload.journalLines.filter((line): line is Record<string, unknown> =>
+        Boolean(line && typeof line === 'object'),
+      )
+    : [];
+  const confirmLabel =
+    actionType === 'create_journal'
+      ? 'Post journal & match'
+      : actionType === 'categorise'
+        ? 'Apply rule & match'
+        : actionType === 'match'
+          ? 'Match line'
+          : 'Remove match';
+  return (
+    <div className="mt-3 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+      <div className="flex flex-wrap justify-between gap-x-3">
+        <span className="font-medium text-slate-800 dark:text-slate-100">
+          {asString(payload.description, 'Bank statement line')}
+        </span>
+        <span className="tabular-nums">
+          {formatMoney(payload.transactionAmount, currency)} · {asString(payload.date)}
+        </span>
+      </div>
+      {asString(payload.reference) ? <p>Ref: {asString(payload.reference)}</p> : null}
+      {(actionType === 'create_journal' || actionType === 'categorise') && (
+        <>
+          {asString(payload.ruleName) ? <p>Rule: {asString(payload.ruleName)}</p> : null}
+          <p>
+            Counter account:{' '}
+            {asString(payload.counterAccountLabel, asString(payload.counterAccountName, '—'))}
+          </p>
+          <p>
+            VAT:{' '}
+            {payload.vatTreatment === 'standard'
+              ? `Standard 15% inclusive (VAT ${formatMoney(payload.vatAmount, currency)}, net ${formatMoney(payload.netAmount, currency)})`
+              : 'No VAT split'}
+          </p>
+          {asString(payload.memo) ? <p>Memo: {asString(payload.memo)}</p> : null}
+          {lines.length > 0 && (
+            <ul className="space-y-0.5 rounded-md border border-slate-200 bg-white/70 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900/40">
+              {lines.map((line, index) => (
+                <li key={index} className="flex justify-between gap-2">
+                  <span>{asString(line.accountLabel, 'Account')}</span>
+                  <span className="tabular-nums">
+                    Dr {formatMoney(line.debit, currency)} · Cr {formatMoney(line.credit, currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {actionType === 'match' && (
+        <p>
+          Match to journal #{asString(payload.journalEntryId)}
+          {asString(payload.journalEntryMemo) ? ` (${asString(payload.journalEntryMemo)})` : ''}
+          {payload.amount != null
+            ? ` · ${formatMoney(payload.amount, currency)}`
+            : ' · full residual'}
+        </p>
+      )}
+      {actionType === 'unmatch' && (
+        <p>
+          {payload.matchId != null
+            ? `Remove match allocation #${asString(payload.matchId)} from this line.`
+            : `Remove all ${asString(payload.matchCount, '')} match allocation(s) from this line.`}
+        </p>
+      )}
+      <FormActions
+        confirmLabel={confirmLabel}
+        busy={busy}
+        cancelling={cancelling}
+        onConfirm={() => onSubmit(payload)}
+        onCancel={onCancel}
+      />
+    </div>
+  );
+}
+
 function ReadOnlySummary({ action }: { action: AssistantAction }) {
   const payload = action.payload;
   const currency = asString(payload.currency, 'ZAR');
@@ -1487,6 +1582,31 @@ function ReadOnlySummary({ action }: { action: AssistantAction }) {
     );
   }
 
+  if (action.kind === 'bank_action') {
+    const actionType = asString(payload.action);
+    return (
+      <div className="mt-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap justify-between gap-x-3">
+          <span className="font-medium text-slate-800 dark:text-slate-100">
+            {asString(payload.description, 'Bank statement line')}
+          </span>
+          <span className="tabular-nums">
+            {formatMoney(payload.transactionAmount, currency)} · {asString(payload.date)}
+          </span>
+        </div>
+        <p>
+          {actionType === 'create_journal'
+            ? `Journal posted to ${asString(payload.counterAccountLabel, 'counter account')}`
+            : actionType === 'categorise'
+              ? `Rule applied (${asString(payload.ruleName, 'coding rule')})`
+              : actionType === 'match'
+                ? `Matched to journal #${asString(payload.journalEntryId)}`
+                : `Match removed${payload.matchId != null ? ` (#${asString(payload.matchId)})` : ''}`}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
       <div className="flex flex-wrap justify-between gap-x-3">
@@ -1549,7 +1669,9 @@ export function PendingActionCard({
     try {
       await confirmAction(action.id, payload);
       const successMessage =
-        action.kind === 'account_update'
+        action.kind === 'bank_action'
+          ? 'Bank reconciliation action confirmed'
+          : action.kind === 'account_update'
           ? 'Account update confirmed'
           : action.kind === 'mark_invoice_paid'
             ? 'Payment confirmed'
@@ -1605,9 +1727,11 @@ export function PendingActionCard({
           <LuCheck className="h-3 w-3" />{' '}
           {action.kind === 'mark_invoice_paid'
             ? 'Payment recorded'
-            : action.kind === 'account_update'
-              ? 'Updated'
-              : 'Created'}
+            : action.kind === 'bank_action'
+              ? 'Done'
+              : action.kind === 'account_update'
+                ? 'Updated'
+                : 'Created'}
         </span>
       );
     }
@@ -1721,6 +1845,16 @@ export function PendingActionCard({
           )}
           {action.kind === 'bill' && (
             <BillForm
+              key={`${action.id}-form`}
+              action={action}
+              busy={busy}
+              cancelling={cancelling}
+              onSubmit={handleSubmit}
+              onCancel={handleCancel}
+            />
+          )}
+          {action.kind === 'bank_action' && (
+            <BankActionForm
               key={`${action.id}-form`}
               action={action}
               busy={busy}

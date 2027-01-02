@@ -12,11 +12,12 @@ import {
   SupplierPurchaseOrdersTab,
   SupplierBillsTab,
   SupplierAccountsTab,
+  SupplierStatementsTab,
   SupplierEditTab,
 } from './tabs';
 import { AppPageHeader } from '@/components/ComponentsIndex';
 
-type TabId = 'summary' | 'items' | 'orders' | 'bills' | 'accounts' | 'edit';
+type TabId = 'summary' | 'items' | 'orders' | 'bills' | 'accounts' | 'statement' | 'edit';
 
 const TAB_BUTTONS: { id: TabId; label: string }[] = [
   { id: 'summary', label: 'Summary' },
@@ -24,6 +25,7 @@ const TAB_BUTTONS: { id: TabId; label: string }[] = [
   { id: 'orders', label: 'Purchase orders' },
   { id: 'bills', label: 'Bills' },
   { id: 'accounts', label: 'Accounts' },
+  { id: 'statement', label: 'Statement' },
   { id: 'edit', label: 'Edit' },
 ];
 
@@ -89,7 +91,16 @@ export function SupplierDetailPage() {
   }, [supplier?.id, loadDocs, refreshTick]);
 
   const handleSupplierUpdate = (updated: Supplier) => setSupplier(updated);
-  const handleRefresh = () => setRefreshTick((t) => t + 1);
+  const handleRefresh = () => {
+    setRefreshTick((t) => t + 1);
+    if (id) {
+      void SupplierService.findById(Number(id))
+        .then((data) => {
+          if (data) setSupplier(data);
+        })
+        .catch(() => undefined);
+    }
+  };
 
   const tabProps = useMemo(
     () => ({
@@ -155,6 +166,7 @@ export function SupplierDetailPage() {
       {activeTab === 'orders' && <SupplierPurchaseOrdersTab {...tabProps} />}
       {activeTab === 'bills' && <SupplierBillsTab {...tabProps} />}
       {activeTab === 'accounts' && <SupplierAccountsTab {...tabProps} />}
+      {activeTab === 'statement' && <SupplierStatementsTab {...tabProps} />}
       {activeTab === 'edit' && <SupplierEditTab {...tabProps} />}
     </div>
   );

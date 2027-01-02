@@ -6,18 +6,19 @@ Product and module docs live in the **Dira** workspace `foro` (MCP `dira`). Do n
 
 ### Overview
 
-Foro is a React + TypeScript SPA (Vite dev server on port 5178) for invoice/quotation management. The entire backend is an external BaaS called **Skaftin** — there are no local backend services, databases, or Docker Compose files in this repo.
+Foro is a React + TypeScript SPA (rolldown-Vite dev server on port 5178) for invoicing, quotations, accounting and document signing. Its backend is the sibling **foro-api** Node/Express + Drizzle/MySQL service in `../foro-api` (plus some legacy Skaftin-backed routes); there are no backend services or databases inside this repo.
 
 ### Environment variables
 
-A `.env` file is required at the project root with at least:
+A `.env.local` (or `.env`) is required at the project root with at least the API base URL and Skaftin credentials while any legacy routes remain:
 
 ```
+VITE_API_URL=http://localhost:4003
 VITE_SKAFTIN_API_URL=http://localhost:4006
 VITE_SKAFTIN_API_KEY=sk_your_api_key_here
 ```
 
-The `.env` file is gitignored. Without valid Skaftin credentials, the frontend will load but API calls (auth, CRUD) will fail.
+The `.env*` files are gitignored. Without valid API/Skaftin credentials, the frontend will load but API calls (auth, CRUD) will fail.
 
 ### Key commands
 

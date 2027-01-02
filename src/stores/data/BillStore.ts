@@ -40,7 +40,10 @@ export const useBillStore = create<BillState>((set, get) => ({
       set({ bills: [result.bill, ...get().bills.filter((b) => b.id !== result.bill.id)] });
     }
     const existing = useSupplierStore.getState().suppliers.find((s) => s.id === data.supplier_id);
-    if (existing) {
+    if (data.supplier_item_id != null) {
+      // Item schedules change and the backend refreshes the supplier rollup; reload suppliers.
+      void useSupplierStore.getState().fetchSuppliers();
+    } else if (existing) {
       const interval =
         data.recurrence_interval !== undefined
           ? data.recurrence_interval

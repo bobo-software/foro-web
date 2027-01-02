@@ -55,6 +55,7 @@ export function PaymentForm({ paymentId, initialCompanyId, initialProjectId, ini
     customer_name: initialCompanyName ?? '',
     amount: 0,
     currency: 'ZAR',
+    exchange_rate: undefined,
     date: new Date().toISOString().split('T')[0],
     payment_method: 'eft',
     reference: '',
@@ -85,7 +86,9 @@ export function PaymentForm({ paymentId, initialCompanyId, initialProjectId, ini
       orderDirection: 'DESC',
       limit: 200,
     });
-    const filtered = data.filter((inv) => !isCreditNoteInvoice(inv));
+    const filtered = data.filter(
+      (inv) => !isCreditNoteInvoice(inv) && inv.document_kind !== 'proforma',
+    );
     setInvoices(filtered);
     return filtered;
   }, []);
@@ -103,6 +106,7 @@ export function PaymentForm({ paymentId, initialCompanyId, initialProjectId, ini
           customer_name: payment.customer_name ?? '',
           amount: payment.amount,
           currency: payment.currency ?? 'ZAR',
+          exchange_rate: payment.exchange_rate,
           date: payment.date ? payment.date.split('T')[0] : '',
           payment_method: payment.payment_method ?? 'eft',
           reference: payment.reference ?? '',
@@ -268,7 +272,12 @@ export function PaymentForm({ paymentId, initialCompanyId, initialProjectId, ini
 
   const handleInvoiceSelect = useCallback((invoice: Invoice) => {
     setSelectedInvoice(invoice);
-    setFormData((prev) => ({ ...prev, invoice_id: invoice.id, amount: invoice.total }));
+    setFormData((prev) => ({
+      ...prev,
+      invoice_id: invoice.id,
+      amount: invoice.total,
+      currency: invoice.currency || prev.currency,
+    }));
   }, []);
 
   const handleInvoiceClear = useCallback(() => {
@@ -436,6 +445,17 @@ export function PaymentForm({ paymentId, initialCompanyId, initialProjectId, ini
             value={formData.currency || 'ZAR'}
             onChange={(e) => handleChange('currency', e.target.value)}
             options={SUPPORTED_CURRENCIES}
+          />
+          <AppInputLabeled
+            label="FX rate to base (optional)"
+            type="number"
+            min={0.00000001}
+            step={0.00000001}
+            value={formData.exchange_rate != null ? String(formData.exchange_rate) : ''}
+            onChange={(e) =>
+              handleChange('exchange_rate', e.target.value ? parseFloat(e.target.value) : undefined)
+            }
+            placeholder="Auto from FX rates"
           />
           <AppInputLabeled
             label="Date *"

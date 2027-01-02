@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LuEye, LuFilter, LuPackage, LuPencil, LuTrash2 } from 'react-icons/lu';
 import { AppDataTable, type AppDataTableColumn } from '@/components/elements/AppDataTable';
+import { WarehouseManager } from '@/components/elements/WarehouseManager';
+import WarehouseService from '@/services/warehouseService';
+import type { StockLevel, Warehouse } from '@/types/warehouse';
 import { useItemStore } from '../../stores/data/ItemStore';
 import { useBusinessStore } from '../../stores/data/BusinessStore';
 import { useAutoRefresh, useProjectId } from '../../hooks';
@@ -15,12 +18,45 @@ export function ItemList() {
   const projectId = useProjectId();
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'single' | 'manufactured'>('all');
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stockLevels, setStockLevels] = useState<StockLevel[]>([]);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<number | null>(null);
+
+  const loadWarehouses = useCallback(async () => {
+    if (businessId == null) return;
+    try {
+      const [warehouseRows, levelRows] = await Promise.all([
+        WarehouseService.list(businessId),
+        WarehouseService.listStockLevels(businessId),
+      ]);
+      setWarehouses(warehouseRows);
+      setStockLevels(levelRows);
+      setSelectedWarehouseId((current) =>
+        current != null && !warehouseRows.some((w) => w.id === current) ? null : current
+      );
+    } catch (err: unknown) {
+      // Keep the stock list usable even if the warehouse lookup fails.
+      console.error('Failed to load warehouses', err);
+    }
+  }, [businessId]);
 
   useEffect(() => {
     fetchItems();
   }, [fetchItems, businessId]);
 
+  useEffect(() => {
+    void loadWarehouses();
+  }, [loadWarehouses]);
+
   useAutoRefresh(projectId, 'items', fetchItems);
+
+  const warehouseLevels = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const level of stockLevels) {
+      map.set(`${level.warehouse_id}-${level.stock_item_id}`, level.quantity);
+    }
+    return map;
+  }, [stockLevels]);
 
   const filteredItems = useMemo(() => {
     let result = items;
@@ -86,11 +122,19 @@ export function ItemList() {
       },
       {
         id: 'quantity',
-        header: 'Quantity',
+        header:
+          selectedWarehouseId != null
+            ? `Quantity (${warehouses.find((w) => w.id === selectedWarehouseId)?.name ?? 'warehouse'})`
+            : 'Quantity (total)',
         align: 'right',
-        headerClassName: 'w-24',
-        cellClassName: 'tabular-nums text-slate-600 dark:text-slate-300 w-24',
-        render: (row) => row.quantity ?? 0,
+        headerClassName: 'w-32',
+        cellClassName: 'tabular-nums text-slate-600 dark:text-slate-300 w-32',
+        render: (row) => {
+          if (selectedWarehouseId != null && row.id != null) {
+            return warehouseLevels.get(`${selectedWarehouseId}-${row.id}`) ?? 0;
+          }
+          return row.quantity ?? 0;
+        },
       },
       {
         id: 'unit_price',
@@ -159,7 +203,7 @@ export function ItemList() {
         },
       },
     ],
-    [handleDelete],
+    [handleDelete, selectedWarehouseId, warehouses, warehouseLevels],
   );
 
   const emptyMessage = search.trim()
@@ -198,6 +242,16 @@ export function ItemList() {
           + Add item
         </Link>
       </div>
+
+      {businessId != null && (
+        <WarehouseManager
+          businessId={businessId}
+          warehouses={warehouses}
+          selectedWarehouseId={selectedWarehouseId}
+          onSelect={setSelectedWarehouseId}
+          onChanged={loadWarehouses}
+        />
+      )}
 
       {/* Tabs + search in one row */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700">

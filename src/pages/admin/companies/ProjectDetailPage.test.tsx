@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProjectDetailPage } from './ProjectDetailPage';
@@ -125,6 +125,13 @@ function renderAtProject(path = '/app/companies/10/projects/20') {
   );
 }
 
+/** The page defaults to the Kanban tab; these cases cover the Details tab. */
+async function renderDetailsAtProject() {
+  renderAtProject();
+  await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+}
+
 describe('ProjectDetailPage', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -155,7 +162,7 @@ describe('ProjectDetailPage', () => {
   });
 
   it('renders the project title and budget section', async () => {
-    renderAtProject();
+    await renderDetailsAtProject();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Roadmap' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^insights$/i })).toBeInTheDocument();
@@ -174,7 +181,7 @@ describe('ProjectDetailPage', () => {
         position: 0,
       },
     ]);
-    renderAtProject();
+    await renderDetailsAtProject();
     await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
     await userEvent.click(await screen.findByRole('button', { name: /export tasks \(csv\)/i }));
     expect(downloadCsvFileMock).toHaveBeenCalledWith(
@@ -194,7 +201,7 @@ describe('ProjectDetailPage', () => {
       logged_at: '2026-01-15T10:00:00Z',
     }));
     hoisted.timeFindAll.mockResolvedValue(many);
-    renderAtProject();
+    await renderDetailsAtProject();
     await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
     expect(await screen.findByRole('button', { name: /load more time entries/i })).toBeInTheDocument();
   });
@@ -222,7 +229,7 @@ describe('ProjectDetailPage', () => {
           logged_at: '2025-12-01T10:00:00Z',
         },
       ]);
-    renderAtProject();
+    await renderDetailsAtProject();
     await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
     const btn = await screen.findByRole('button', { name: /load more time entries/i });
     await userEvent.click(btn);
@@ -252,7 +259,7 @@ describe('ProjectDetailPage', () => {
       },
     ]);
 
-    renderAtProject();
+    await renderDetailsAtProject();
 
     await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
 
@@ -304,7 +311,7 @@ describe('ProjectDetailPage', () => {
       ];
     });
 
-    renderAtProject();
+    await renderDetailsAtProject();
 
     await screen.findByRole('heading', { level: 1, name: 'Roadmap' });
 

@@ -1,3 +1,5 @@
+import type { TaxCode } from './taxCodes';
+
 export const EXPENSE_CATEGORIES = ['fuel', 'travel', 'office', 'meals', 'utilities', 'other'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
@@ -17,6 +19,7 @@ export interface Expense {
   amount: number;
   currency?: string;
   category: ExpenseCategory;
+  tax_code?: TaxCode;
   payee?: string | null;
   payment_method?: string;
   reference?: string | null;
@@ -27,6 +30,8 @@ export interface Expense {
   invoice_path?: string | null;
   /** Optional debt/credit account this expense pays towards. */
   account_id?: number | null;
+  /** Optional GL expense account (chart_of_accounts) for the P&L posting. */
+  ledger_account_id?: number | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -282,9 +282,14 @@ export function CompanyInvitePage() {
         businessName={businessName}
         title={sentDocument ? `${businessName} sent you ${documentLabel(sentDocument)}` : 'Add your company details'}
       >
-        {sentDocument && 'Add your company details to view it on Foro. '}
-        {businessName} would like to add your company as {relationshipLabel(preview!.company_type)}. Enter your details
-        once and you'll appear in each other's company lists — no account needed.
+        {sentDocument &&
+          (preview!.suggested_company
+            ? `We've prefilled your details from ${businessName}'s records — check them and save to view it on Foro. `
+            : 'Add your company details to view it on Foro. ')}
+        {businessName} would like to add your company as {relationshipLabel(preview!.company_type)}.{' '}
+        {preview!.suggested_company
+          ? 'Saving adds your company to each other’s lists — no account needed.'
+          : "Enter your details once and you'll appear in each other's company lists — no account needed."}
       </InviteHeading>
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 text-sm text-slate-600 dark:text-slate-400">
         <li className="flex items-start gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
@@ -300,6 +305,7 @@ export function CompanyInvitePage() {
       <div className="mt-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm">
         <InviteCompanyDetailsForm
           email={preview!.email}
+          suggested={preview!.suggested_company}
           submitting={submitting}
           submitLabel="Save and link companies"
           onSubmit={(details) => void accept(details)}

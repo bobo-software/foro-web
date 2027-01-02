@@ -20,6 +20,7 @@ import {
   CompanyEditTab,
   CompanyContactsTab,
   CompanyReceivedTab,
+  CompanyPortalTab,
 } from './tabs';
 import { AppPageHeader } from '@/components/ComponentsIndex';
 import { CompanyLogo } from '@/components/elements/CompanyLogo';
@@ -34,6 +35,7 @@ type TabId =
   | 'payments'
   | 'projects'
   | 'statements'
+  | 'portal'
   | 'received-quotations'
   | 'received-invoices'
   | 'received-signing-documents'
@@ -161,6 +163,7 @@ export function CompanyDetailPage() {
       { id: 'payments' as TabId, label: 'Payments' },
       { id: 'projects' as TabId, label: 'Projects' },
       { id: 'statements' as TabId, label: 'Statements' },
+      { id: 'portal' as TabId, label: 'Portal sharing' },
       // Linked Foro businesses can send you documents too — shown read-only.
       ...(company?.linked_business_id != null
         ? [
@@ -274,6 +277,7 @@ export function CompanyDetailPage() {
       {activeTab === 'payments' && <CompanyPaymentsTab {...tabProps} onRefresh={() => setDocsRefreshTick((t) => t + 1)} />}
       {activeTab === 'projects' && <CompanyProjectsTab {...tabProps} />}
       {activeTab === 'statements' && <CompanyStatementsTab {...tabProps} />}
+      {activeTab === 'portal' && <CompanyPortalTab {...tabProps} />}
       {activeTab === 'received-quotations' && <CompanyReceivedTab company={company} kind="quotations" />}
       {activeTab === 'received-invoices' && <CompanyReceivedTab company={company} kind="invoices" />}
       {activeTab === 'received-signing-documents' && (

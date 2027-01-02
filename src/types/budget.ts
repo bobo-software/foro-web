@@ -118,6 +118,8 @@ export interface BudgetVarianceMonth {
   net: VarianceTotals;
 }
 
+export type BudgetActualsBasis = 'documents' | 'ledger';
+
 export interface BudgetVariance {
   budgetId: number;
   businessId: number;
@@ -125,6 +127,7 @@ export interface BudgetVariance {
   periodStart: string;
   periodEnd: string;
   mode: 'annual' | 'ytd';
+  basis?: BudgetActualsBasis;
   asOf: string;
   vatRegistered: boolean;
   months: string[];

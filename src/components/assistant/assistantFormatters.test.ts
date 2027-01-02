@@ -35,6 +35,8 @@ describe('assistantFormatters action labels and links', () => {
       'purchase_order',
       'invoice_update',
       'quotation_update',
+      'account_update',
+      'bank_action',
     ];
     for (const kind of kinds) {
       expect(actionKindLabel(kind)).not.toBe('Draft');
@@ -57,6 +59,14 @@ describe('assistantFormatters action labels and links', () => {
     });
     expect(deriveActionLink(cn)).toBe('/app/invoices/7');
     expect(actionLinkLabel(cn)).toBe('Open credit note');
+
+    const bank = action({
+      kind: 'bank_action',
+      resultEntityType: 'journal_entry',
+      resultEntityId: 9,
+    });
+    expect(deriveActionLink(bank)).toBe('/app/accounting?tab=bank');
+    expect(actionLinkLabel(bank)).toBe('Open bank reconciliation');
   });
 
   it('labels extraction confidence with tones and ignores invalid values', () => {
